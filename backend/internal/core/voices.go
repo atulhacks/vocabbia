@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -39,17 +41,21 @@ var Languages = []string{
 	"uk", "ur", "vi", "zh",
 }
 
+// Heard is every language a recording can be turned into text from.
+var Heard = append(slices.DeleteFunc(slices.Clone(Languages), func(l string) bool { return l == "or" }), "as", "ne", "si", "sw", "yue")
+
 // VoiceFilter narrows a list of voices.
 type VoiceFilter struct {
 	Owner, Language, Gender, Search string
+	Favourites                      bool
 	Cursor                          string
 	Size                            int32
 }
 
 // Voices lists the library and the caller's own voices by name. next is empty on the last page.
-func (c *Core) Voices(ctx context.Context, caller *Caller, f VoiceFilter) (page []dbgen.Voice, next string, err error) {
+func (c *Core) Voices(ctx context.Context, caller *Caller, f VoiceFilter) (page []dbgen.ListVoicesRow, next string, err error) {
 	params := dbgen.ListVoicesParams{
-		WorkspaceID: &caller.Workspace, Owner: f.Owner, Language: f.Language, Gender: f.Gender,
+		WorkspaceID: caller.Workspace, Owner: f.Owner, Favourites: f.Favourites, Language: f.Language, Gender: f.Gender,
 		Search: strings.TrimSpace(f.Search), PageSize: f.Size + 1,
 	}
 	if f.Cursor != "" {
@@ -67,7 +73,7 @@ func (c *Core) Voices(ctx context.Context, caller *Caller, f VoiceFilter) (page 
 	}
 	if len(page) > int(f.Size) {
 		page = page[:f.Size]
-		last := page[len(page)-1]
+		last := page[len(page)-1].Voice
 		next = base64.RawURLEncoding.EncodeToString([]byte(last.ID.String() + " " + strings.ToLower(last.Name)))
 	}
 	return page, next, nil
@@ -82,9 +88,58 @@ func (c *Core) Voice(ctx context.Context, caller *Caller, id uuid.UUID) (*dbgen.
 	return &voice, err
 }
 
+// Favourite marks a voice, or removes the mark.
+func (c *Core) Favourite(ctx context.Context, caller *Caller, id uuid.UUID, on bool) error {
+	if _, err := c.Voice(ctx, caller, id); err != nil {
+		return err
+	}
+	if on {
+		return c.queries.AddFavourite(ctx, dbgen.AddFavouriteParams{WorkspaceID: caller.Workspace, VoiceID: id})
+	}
+	return c.queries.DropFavourite(ctx, dbgen.DropFavouriteParams{WorkspaceID: caller.Workspace, VoiceID: id})
+}
+
+// IsFavourite reports whether a voice is marked.
+func (c *Core) IsFavourite(ctx context.Context, caller *Caller, id uuid.UUID) (bool, error) {
+	return c.queries.IsFavourite(ctx, dbgen.IsFavouriteParams{WorkspaceID: caller.Workspace, VoiceID: id})
+}
+
+// Preview opens a short sample of a voice, which costs nothing. For someone's own voice it is the
+// latest thing they made with it. The caller must close it.
+func (c *Core) Preview(ctx context.Context, caller *Caller, id uuid.UUID) (io.ReadCloser, string, error) {
+	silent := fail(NotFound, "There is no sample of this voice yet.")
+	voice, err := c.Voice(ctx, caller, id)
+	if err != nil {
+		return nil, "", err
+	}
+	if voice.WorkspaceID != nil {
+		asset, err := c.queries.LatestVoiceAudio(ctx, dbgen.LatestVoiceAudioParams{WorkspaceID: caller.Workspace, VoiceID: &id})
+		if missing(err) {
+			return nil, "", silent
+		}
+		if err != nil {
+			return nil, "", err
+		}
+		body, kept, err := c.openAudio(ctx, caller, asset)
+		if err != nil {
+			return nil, "", err
+		}
+		return body, kept.ContentType, nil
+	}
+	body, kind, err := c.provider.Preview(ctx, *voice.ProviderVoiceID)
+	if errors.Is(err, cartesia.ErrNotFound) {
+		return nil, "", silent
+	}
+	if err != nil {
+		return nil, "", providerError(err)
+	}
+	return body, kind, nil
+}
+
 // NewVoice is a voice to copy from a recording.
 type NewVoice struct {
 	Name, Description, Language string
+	Look                        string // the colours its owner chose
 	Speaker                     string // self or other_with_permission
 	SpeakerName                 string
 	Agreed                      bool
@@ -139,7 +194,7 @@ func (c *Core) Clone(ctx context.Context, caller *Caller, n NewVoice) (*dbgen.Vo
 				Details: map[string]any{"limit": caller.Plan.MaxVoices},
 			}
 		}
-		voice, err = q.CreateVoice(ctx, dbgen.CreateVoiceParams{WorkspaceID: &caller.Workspace, Name: n.Name, Description: n.Description, Language: n.Language})
+		voice, err = q.CreateVoice(ctx, dbgen.CreateVoiceParams{WorkspaceID: &caller.Workspace, Name: n.Name, Description: n.Description, Language: n.Language, Look: n.Look})
 		return err
 	})
 	if err != nil {
@@ -208,9 +263,9 @@ func (c *Core) keep(ctx context.Context, workspace, voice uuid.UUID, kind string
 	return &id, err
 }
 
-// EditVoice changes the name or description of one of the caller's voices.
-func (c *Core) EditVoice(ctx context.Context, caller *Caller, id uuid.UUID, name, description *string) (*dbgen.Voice, error) {
-	voice, err := c.queries.UpdateVoice(ctx, dbgen.UpdateVoiceParams{ID: id, WorkspaceID: &caller.Workspace, Name: name, Description: description})
+// EditVoice changes the name, description or colours of one of the caller's voices.
+func (c *Core) EditVoice(ctx context.Context, caller *Caller, id uuid.UUID, name, description, look *string) (*dbgen.Voice, error) {
+	voice, err := c.queries.UpdateVoice(ctx, dbgen.UpdateVoiceParams{ID: id, WorkspaceID: &caller.Workspace, Name: name, Description: description, Look: look})
 	if missing(err) {
 		return nil, fail(NotFound, "There is no such voice among your own voices.")
 	}

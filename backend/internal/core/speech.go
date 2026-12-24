@@ -85,10 +85,23 @@ func (c *Core) check(ctx context.Context, caller *Caller, s *Speech, limit int) 
 	return &voice, nil
 }
 
+// work is a job about to start.
+type work struct {
+	kind  string
+	title string
+	voice *uuid.UUID
+	input any
+	cost  int64
+}
+
+func speech(s Speech) work {
+	return work{kind: "speech", title: title(s.Text), voice: &s.Voice, input: s, cost: Cost(s.Text)}
+}
+
 // open saves a job and holds its credits in one step. It returns the earlier job when this
 // idempotency key was used before.
-func (c *Core) open(ctx context.Context, caller *Caller, s Speech, status, idempotency string, lasts time.Duration, also func(pgx.Tx, uuid.UUID) error) (uuid.UUID, *dbgen.Job, error) {
-	input, err := json.Marshal(s)
+func (c *Core) open(ctx context.Context, caller *Caller, w work, status, idempotency string, lasts time.Duration, also func(pgx.Tx, uuid.UUID) error) (uuid.UUID, *dbgen.Job, error) {
+	input, err := json.Marshal(w.input)
 	if err != nil {
 		return uuid.Nil, nil, err
 	}
@@ -97,8 +110,8 @@ func (c *Core) open(ctx context.Context, caller *Caller, s Speech, status, idemp
 		return uuid.Nil, nil, err
 	}
 	job := dbgen.CreateJobParams{
-		ID: id, WorkspaceID: caller.Workspace, ApiKeyID: caller.key, Kind: "speech", Source: caller.Source,
-		Status: status, VoiceID: &s.Voice, Title: title(s.Text), Input: input,
+		ID: id, WorkspaceID: caller.Workspace, ApiKeyID: caller.key, Kind: w.kind, Source: caller.Source,
+		Status: status, VoiceID: w.voice, Title: w.title, Input: input,
 	}
 	if idempotency != "" {
 		sum := sha256.Sum256(append([]byte(status+"\n"), input...))
@@ -124,7 +137,7 @@ func (c *Core) open(ctx context.Context, caller *Caller, s Speech, status, idemp
 		if err != nil {
 			return err
 		}
-		if err := c.hold(ctx, q, caller, id, Cost(s.Text), lasts); err != nil {
+		if err := c.hold(ctx, q, caller, id, w.cost, lasts); err != nil {
 			return err
 		}
 		if also != nil {
@@ -199,7 +212,7 @@ func (c *Core) Speak(ctx context.Context, caller *Caller, s Speech, idempotency 
 	if err != nil {
 		return nil, err
 	}
-	id, earlier, err := c.open(ctx, caller, s, "running", idempotency, 15*time.Minute, nil)
+	id, earlier, err := c.open(ctx, caller, speech(s), "running", idempotency, 15*time.Minute, nil)
 	if err != nil {
 		return nil, err
 	}

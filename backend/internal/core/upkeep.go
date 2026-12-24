@@ -18,6 +18,8 @@ func (c *Core) Upkeep(ctx context.Context) error {
 		c.returnLostCredits(ctx),
 		c.queries.FailStuckVoices(ctx),
 		c.queries.ForgetOldRequests(ctx),
+		c.queries.ForgetOldSessions(ctx),
+		c.queries.WipeRemovedJobs(ctx),
 		c.deleteOldAudio(ctx),
 	)
 }

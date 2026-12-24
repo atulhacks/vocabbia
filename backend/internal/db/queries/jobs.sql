@@ -29,14 +29,14 @@ RETURNING id;
 SELECT * FROM jobs WHERE workspace_id = $1 AND idempotency_key = $2;
 
 -- name: GetJob :one
-SELECT * FROM jobs WHERE id = $1 AND workspace_id = $2;
+SELECT * FROM jobs WHERE id = $1 AND workspace_id = $2 AND removed_at IS NULL;
 
 -- name: GetJobForWork :one
 SELECT * FROM jobs WHERE id = $1;
 
 -- name: ListJobs :many
 SELECT * FROM jobs
- WHERE workspace_id = $1 AND (sqlc.narg(before)::uuid IS NULL OR id < sqlc.narg(before))
+ WHERE workspace_id = $1 AND removed_at IS NULL AND (sqlc.narg(before)::uuid IS NULL OR id < sqlc.narg(before))
  ORDER BY id DESC LIMIT $2;
 
 -- name: StartJob :execrows
@@ -45,6 +45,9 @@ UPDATE jobs SET status = 'running', started_at = coalesce(started_at, now())
 
 -- name: SetJobProgress :exec
 UPDATE jobs SET result = $2 WHERE id = $1 AND status = 'running';
+
+-- name: SetTranscript :exec
+UPDATE jobs SET title = $2, result = $3 WHERE id = $1 AND status = 'running';
 
 -- name: CancelJob :execrows
 UPDATE jobs SET status = 'cancelled', finished_at = now(), credits_used = 0, idempotency_key = NULL
@@ -89,3 +92,24 @@ SELECT id, storage_key FROM assets WHERE delete_after < now() LIMIT 200;
 
 -- name: DeleteAsset :exec
 DELETE FROM assets WHERE id = $1;
+
+-- name: RemoveJob :execrows
+-- Work in progress stays: its credits are still held.
+UPDATE jobs SET removed_at = now()
+ WHERE id = $1 AND workspace_id = $2 AND removed_at IS NULL AND status NOT IN ('queued', 'running');
+
+-- name: RestoreJob :execrows
+UPDATE jobs SET removed_at = NULL WHERE id = $1 AND workspace_id = $2 AND removed_at > now() - interval '1 day';
+
+-- name: WipeRemovedJobs :exec
+-- What was written and heard goes. The row stays, because credits point to it.
+WITH wiped AS (
+  UPDATE jobs SET input = '{}', result = NULL, title = ''
+   WHERE removed_at < now() - interval '1 day' AND input <> '{}'
+  RETURNING output_asset_id)
+UPDATE assets SET delete_after = now() WHERE id IN (SELECT output_asset_id FROM wiped);
+
+-- name: LatestVoiceAudio :one
+SELECT output_asset_id::uuid FROM jobs
+ WHERE workspace_id = $1 AND voice_id = $2 AND output_asset_id IS NOT NULL AND removed_at IS NULL
+ ORDER BY id DESC LIMIT 1;

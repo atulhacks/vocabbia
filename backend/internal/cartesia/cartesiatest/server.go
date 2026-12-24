@@ -100,6 +100,24 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/voices/"):
 		s.set(func() { s.Deleted = append(s.Deleted, strings.TrimPrefix(r.URL.Path, "/voices/")) })
 		w.WriteHeader(http.StatusNoContent)
+	case r.Method == http.MethodPost && r.URL.Path == "/stt":
+		file, _, err := r.FormFile("file")
+		if err != nil || r.FormValue("model") != "ink-whisper" || r.FormValue("language") == "" {
+			problem(w, http.StatusBadRequest, "")
+			return
+		}
+		_ = file.Close()
+		_ = json.NewEncoder(w).Encode(map[string]any{"type": "transcript", "text": " Heard in " + r.FormValue("language") + ". "})
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/samples/"):
+		w.Header().Set("Content-Type", "audio/wav")
+		_, _ = w.Write(Audio(strings.TrimPrefix(r.URL.Path, "/samples/")))
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/voices/"):
+		id := strings.TrimPrefix(r.URL.Path, "/voices/")
+		voice := map[string]any{"id": id}
+		if id == "lib-asha" && r.URL.Query().Get("expand[]") == "preview_file_url" { // The others have no sample.
+			voice["preview_file_url"] = "http://" + r.Host + "/samples/" + id
+		}
+		_ = json.NewEncoder(w).Encode(voice)
 	case r.Method == http.MethodGet && r.URL.Path == "/voices":
 		s.list(w, r)
 	default:

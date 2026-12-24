@@ -18,6 +18,7 @@ const (
 	UnsupportedAudio    Code = "unsupported_audio"
 	InvalidKey          Code = "invalid_key"
 	KeyExpired          Code = "key_expired"
+	SignedOut           Code = "signed_out"
 	NoActivePlan        Code = "no_active_plan"
 	NotEnoughCredits    Code = "not_enough_credits"
 	MissingScope        Code = "missing_scope"
@@ -44,6 +45,7 @@ var Statuses = map[Code]int{
 	UnsupportedAudio:    http.StatusBadRequest,
 	InvalidKey:          http.StatusUnauthorized,
 	KeyExpired:          http.StatusUnauthorized,
+	SignedOut:           http.StatusUnauthorized,
 	NoActivePlan:        http.StatusPaymentRequired,
 	NotEnoughCredits:    http.StatusPaymentRequired,
 	MissingScope:        http.StatusForbidden,

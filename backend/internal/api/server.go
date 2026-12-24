@@ -14,12 +14,15 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/atulhacks/vocabbia/backend/internal/core"
+	"github.com/atulhacks/vocabbia/backend/internal/google"
 )
 
 // Secrets open the doors that are not for customers. An empty one keeps its door shut.
 type Secrets struct {
 	Internal string // the website and the bot
 	Admin    string // whoever runs Vocabbia
+	Google   google.Client
+	Anyone   bool // sign in as anyone, without Google: only on a developer's computer
 }
 
 // Checks say whether each part we depend on is working.
@@ -86,6 +89,7 @@ func New(log *slog.Logger, checks Checks, rules *core.Core, secrets Secrets) htt
 	if rules != nil {
 		registerCustomer(api, rules, secrets)
 		registerInternal(api, rules, secrets)
+		registerPeople(api, rules, secrets)
 		registerAdmin(api, rules, secrets)
 	}
 

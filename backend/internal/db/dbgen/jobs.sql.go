@@ -262,7 +262,7 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (Asset, erro
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at FROM jobs WHERE id = $1 AND workspace_id = $2
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs WHERE id = $1 AND workspace_id = $2 AND removed_at IS NULL
 `
 
 type GetJobParams struct {
@@ -292,12 +292,13 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.RemovedAt,
 	)
 	return i, err
 }
 
 const getJobByIdempotencyKey = `-- name: GetJobByIdempotencyKey :one
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at FROM jobs WHERE workspace_id = $1 AND idempotency_key = $2
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs WHERE workspace_id = $1 AND idempotency_key = $2
 `
 
 type GetJobByIdempotencyKeyParams struct {
@@ -327,12 +328,13 @@ func (q *Queries) GetJobByIdempotencyKey(ctx context.Context, arg GetJobByIdempo
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.RemovedAt,
 	)
 	return i, err
 }
 
 const getJobForWork = `-- name: GetJobForWork :one
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at FROM jobs WHERE id = $1
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs WHERE id = $1
 `
 
 func (q *Queries) GetJobForWork(ctx context.Context, id uuid.UUID) (Job, error) {
@@ -357,13 +359,32 @@ func (q *Queries) GetJobForWork(ctx context.Context, id uuid.UUID) (Job, error) 
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.RemovedAt,
 	)
 	return i, err
 }
 
+const latestVoiceAudio = `-- name: LatestVoiceAudio :one
+SELECT output_asset_id::uuid FROM jobs
+ WHERE workspace_id = $1 AND voice_id = $2 AND output_asset_id IS NOT NULL AND removed_at IS NULL
+ ORDER BY id DESC LIMIT 1
+`
+
+type LatestVoiceAudioParams struct {
+	WorkspaceID uuid.UUID
+	VoiceID     *uuid.UUID
+}
+
+func (q *Queries) LatestVoiceAudio(ctx context.Context, arg LatestVoiceAudioParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, latestVoiceAudio, arg.WorkspaceID, arg.VoiceID)
+	var output_asset_id uuid.UUID
+	err := row.Scan(&output_asset_id)
+	return output_asset_id, err
+}
+
 const listJobs = `-- name: ListJobs :many
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at FROM jobs
- WHERE workspace_id = $1 AND ($3::uuid IS NULL OR id < $3)
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs
+ WHERE workspace_id = $1 AND removed_at IS NULL AND ($3::uuid IS NULL OR id < $3)
  ORDER BY id DESC LIMIT $2
 `
 
@@ -401,6 +422,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.RemovedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -458,6 +480,42 @@ func (q *Queries) LockSlots(ctx context.Context) error {
 	return err
 }
 
+const removeJob = `-- name: RemoveJob :execrows
+UPDATE jobs SET removed_at = now()
+ WHERE id = $1 AND workspace_id = $2 AND removed_at IS NULL AND status NOT IN ('queued', 'running')
+`
+
+type RemoveJobParams struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+}
+
+// Work in progress stays: its credits are still held.
+func (q *Queries) RemoveJob(ctx context.Context, arg RemoveJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeJob, arg.ID, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const restoreJob = `-- name: RestoreJob :execrows
+UPDATE jobs SET removed_at = NULL WHERE id = $1 AND workspace_id = $2 AND removed_at > now() - interval '1 day'
+`
+
+type RestoreJobParams struct {
+	ID          uuid.UUID
+	WorkspaceID uuid.UUID
+}
+
+func (q *Queries) RestoreJob(ctx context.Context, arg RestoreJobParams) (int64, error) {
+	result, err := q.db.Exec(ctx, restoreJob, arg.ID, arg.WorkspaceID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setJobProgress = `-- name: SetJobProgress :exec
 UPDATE jobs SET result = $2 WHERE id = $1 AND status = 'running'
 `
@@ -469,6 +527,21 @@ type SetJobProgressParams struct {
 
 func (q *Queries) SetJobProgress(ctx context.Context, arg SetJobProgressParams) error {
 	_, err := q.db.Exec(ctx, setJobProgress, arg.ID, arg.Result)
+	return err
+}
+
+const setTranscript = `-- name: SetTranscript :exec
+UPDATE jobs SET title = $2, result = $3 WHERE id = $1 AND status = 'running'
+`
+
+type SetTranscriptParams struct {
+	ID     uuid.UUID
+	Title  string
+	Result []byte
+}
+
+func (q *Queries) SetTranscript(ctx context.Context, arg SetTranscriptParams) error {
+	_, err := q.db.Exec(ctx, setTranscript, arg.ID, arg.Title, arg.Result)
 	return err
 }
 
@@ -547,5 +620,19 @@ type TakeSlotParams struct {
 
 func (q *Queries) TakeSlot(ctx context.Context, arg TakeSlotParams) error {
 	_, err := q.db.Exec(ctx, takeSlot, arg.Holder, arg.WorkspaceID, arg.Lane)
+	return err
+}
+
+const wipeRemovedJobs = `-- name: WipeRemovedJobs :exec
+WITH wiped AS (
+  UPDATE jobs SET input = '{}', result = NULL, title = ''
+   WHERE removed_at < now() - interval '1 day' AND input <> '{}'
+  RETURNING output_asset_id)
+UPDATE assets SET delete_after = now() WHERE id IN (SELECT output_asset_id FROM wiped)
+`
+
+// What was written and heard goes. The row stays, because credits point to it.
+func (q *Queries) WipeRemovedJobs(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, wipeRemovedJobs)
 	return err
 }

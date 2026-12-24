@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -94,7 +95,13 @@ type cloneForm struct {
 	Language     string        `form:"language" required:"true" doc:"Two letters, such as hi."`
 	Speaker      string        `form:"speaker" required:"true" enum:"self,other_with_permission"`
 	SpeakerName  string        `form:"speaker_name" required:"true" minLength:"1" maxLength:"120"`
+	Look         string        `form:"look" required:"false" maxLength:"20" pattern:"^[a-z0-9-]*$" doc:"The name of the colours to draw it in."`
 	Consent      bool          `form:"consent" required:"false" doc:"True once the speaker has agreed to the consent statement."`
+}
+
+type transcribeForm struct {
+	Audio    huma.FormFile `form:"audio" required:"true" doc:"WAV, MP3, FLAC or OGG, up to 16 MB and 15 minutes."`
+	Language string        `form:"language" required:"true" doc:"The language being spoken, in two letters, such as hi."`
 }
 
 // IDInput is exported because the framework skips embedded fields that are not.
@@ -193,6 +200,47 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 	})
 
 	huma.Register(v1, huma.Operation{
+		OperationID: "remove-job", Method: http.MethodDelete, Path: "/jobs/{id}", Tags: []string{"Jobs"}, Summary: "Remove a finished job",
+		Description: "Its text and audio are wiped a day later. Until then it can be restored.", Metadata: needs(core.SpeechWrite),
+	}, func(ctx context.Context, in *IDInput) (*struct{}, error) {
+		id, err := parseID("job", in.ID)
+		if err == nil {
+			err = rules.RemoveJob(ctx, caller(ctx), id)
+		}
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return nil, nil
+	})
+	huma.Register(v1, huma.Operation{
+		OperationID: "restore-job", Method: http.MethodPost, Path: "/jobs/{id}/restore", Tags: []string{"Jobs"}, Summary: "Bring back a removed job", Metadata: needs(core.SpeechWrite),
+	}, func(ctx context.Context, in *IDInput) (*body[Job], error) {
+		return oneJob(ctx, in.ID, rules.RestoreJob)
+	})
+
+	huma.Register(v1, huma.Operation{
+		OperationID: "transcribe", Method: http.MethodPost, Path: "/transcriptions", Tags: []string{"Transcription"}, DefaultStatus: http.StatusCreated,
+		Summary: "Turn a recording into text", Description: "Up to 15 minutes and 16 MB. Costs one credit a second. The recording is not kept.",
+		Metadata: needs(core.SpeechWrite), MaxBodyBytes: cartesia.MaxClip + 1<<20, BodyReadTimeout: 5 * time.Minute,
+	}, func(ctx context.Context, in *struct {
+		RawBody huma.MultipartFormFiles[transcribeForm]
+	}) (*body[Job], error) {
+		form := in.RawBody.Data()
+		if !slices.Contains(core.Heard, form.Language) {
+			return nil, refuse(ctx, core.InvalidRequest, "This language is not supported.", map[string]any{"supported": core.Heard})
+		}
+		recording, err := readFile(form.Audio)
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		job, err := rules.Transcribe(ctx, caller(ctx), recording, form.Language)
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return answer(showJob(job, true)), nil
+	})
+
+	huma.Register(v1, huma.Operation{
 		OperationID: "get-job-audio", Method: http.MethodGet, Path: "/jobs/{id}/audio", Tags: []string{"Jobs"},
 		Summary: "Download the audio of a job", Description: "Kept for 90 days. Supports Range, so players can jump ahead.",
 		Metadata: needs(core.SpeechWrite), Responses: audio,
@@ -264,27 +312,68 @@ func registerVoices(v1 huma.API, rules *core.Core) {
 	huma.Register(v1, huma.Operation{
 		OperationID: "list-voices", Method: http.MethodGet, Path: "/voices", Tags: []string{"Voices"}, Summary: "Find a voice", Metadata: needs(core.VoicesRead),
 	}, func(ctx context.Context, in *struct {
-		Search   string `query:"search" maxLength:"100"`
-		Language string `query:"language" maxLength:"5" example:"hi"`
-		Gender   string `query:"gender" enum:"masculine,feminine,gender_neutral"`
-		Owner    string `query:"owner" enum:"library,mine" doc:"Left out, both are listed."`
-		Cursor   string `query:"cursor" maxLength:"600"`
-		Limit    int32  `query:"limit" minimum:"1" maximum:"100" default:"20"`
+		Search     string `query:"search" maxLength:"100"`
+		Language   string `query:"language" maxLength:"5" example:"hi"`
+		Gender     string `query:"gender" enum:"masculine,feminine,gender_neutral"`
+		Owner      string `query:"owner" enum:"library,mine" doc:"Left out, both are listed."`
+		Favourites bool   `query:"favourites" doc:"Only the voices you marked."`
+		Cursor     string `query:"cursor" maxLength:"600"`
+		Limit      int32  `query:"limit" minimum:"1" maximum:"100" default:"20"`
 	}) (*body[list[Voice]], error) {
 		voices, next, err := rules.Voices(ctx, caller(ctx), core.VoiceFilter{
-			Owner: in.Owner, Language: in.Language, Gender: in.Gender, Search: in.Search, Cursor: in.Cursor, Size: in.Limit,
+			Owner: in.Owner, Language: in.Language, Gender: in.Gender, Search: in.Search, Favourites: in.Favourites, Cursor: in.Cursor, Size: in.Limit,
 		})
 		if err != nil {
 			return nil, explain(ctx, err)
 		}
-		return answer(list[Voice]{each(voices, showVoice), next}), nil
+		return answer(list[Voice]{each(voices, func(v *dbgen.ListVoicesRow) Voice { return showVoice(&v.Voice, v.Favourite) }), next}), nil
 	})
 
 	huma.Register(v1, huma.Operation{
 		OperationID: "get-voice", Method: http.MethodGet, Path: "/voices/{id}", Tags: []string{"Voices"}, Summary: "See one voice", Metadata: needs(core.VoicesRead),
 	}, func(ctx context.Context, in *IDInput) (*body[Voice], error) {
-		return oneVoice(ctx, in.ID, func(id uuid.UUID) (*dbgen.Voice, error) { return rules.Voice(ctx, caller(ctx), id) })
+		return oneVoice(ctx, in.ID, func(id uuid.UUID) (*dbgen.Voice, error) { return rules.Voice(ctx, caller(ctx), id) }, rules)
 	})
+
+	huma.Register(v1, huma.Operation{
+		OperationID: "voice-sample", Method: http.MethodGet, Path: "/voices/{id}/sample", Tags: []string{"Voices"}, Summary: "Hear a sample of a voice",
+		Description: "Free. For your own voice it is the latest thing you made with it.", Metadata: needs(core.VoicesRead), Responses: map[string]*huma.Response{"200": {
+			Description: "A short sample.", Content: map[string]*huma.MediaType{"audio/*": {Schema: &huma.Schema{Type: "string", Format: "binary"}}},
+		}},
+	}, func(ctx context.Context, in *IDInput) (*huma.StreamResponse, error) {
+		id, err := parseID("voice", in.ID)
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		sample, kind, err := rules.Preview(ctx, caller(ctx), id)
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return &huma.StreamResponse{Body: func(hc huma.Context) {
+			defer func() { _ = sample.Close() }()
+			hc.SetHeader("Content-Type", kind)
+			hc.SetHeader("Cache-Control", "private, max-age=3600")
+			if _, err := io.Copy(hc.BodyWriter(), sample); err != nil {
+				panic(http.ErrAbortHandler)
+			}
+		}}, nil
+	})
+
+	for method, on := range map[string]bool{http.MethodPut: true, http.MethodDelete: false} {
+		summary := map[bool]string{true: "Mark a voice as a favourite", false: "Remove the mark"}[on]
+		huma.Register(v1, huma.Operation{
+			OperationID: strings.ToLower(method) + "-favourite", Method: method, Path: "/voices/{id}/favourite", Tags: []string{"Voices"}, Summary: summary, Metadata: needs(core.VoicesWrite),
+		}, func(ctx context.Context, in *IDInput) (*struct{}, error) {
+			id, err := parseID("voice", in.ID)
+			if err == nil {
+				err = rules.Favourite(ctx, caller(ctx), id, on)
+			}
+			if err != nil {
+				return nil, explain(ctx, err)
+			}
+			return nil, nil
+		})
+	}
 
 	huma.Register(v1, huma.Operation{
 		OperationID: "clone-voice", Method: http.MethodPost, Path: "/voices/clone", Tags: []string{"Voices"}, DefaultStatus: http.StatusCreated,
@@ -307,13 +396,13 @@ func registerVoices(v1 huma.API, rules *core.Core) {
 			return nil, explain(ctx, err)
 		}
 		voice, err := rules.Clone(ctx, caller(ctx), core.NewVoice{
-			Name: form.Name, Description: form.Description, Language: form.Language, Speaker: form.Speaker, SpeakerName: form.SpeakerName,
+			Name: form.Name, Description: form.Description, Language: form.Language, Speaker: form.Speaker, SpeakerName: form.SpeakerName, Look: form.Look,
 			Agreed: form.Consent, Clip: clip, Consent: consent, Address: in.ip,
 		})
 		if err != nil {
 			return nil, explain(ctx, err)
 		}
-		return answer(showVoice(voice)), nil
+		return answer(showVoice(voice, false)), nil
 	})
 
 	huma.Register(v1, huma.Operation{
@@ -323,11 +412,12 @@ func registerVoices(v1 huma.API, rules *core.Core) {
 		Body struct {
 			Name        *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
 			Description *string `json:"description,omitempty" maxLength:"300"`
+			Look        *string `json:"look,omitempty" maxLength:"20" pattern:"^[a-z0-9-]*$"`
 		}
 	}) (*body[Voice], error) {
 		return oneVoice(ctx, in.ID, func(id uuid.UUID) (*dbgen.Voice, error) {
-			return rules.EditVoice(ctx, caller(ctx), id, in.Body.Name, in.Body.Description)
-		})
+			return rules.EditVoice(ctx, caller(ctx), id, in.Body.Name, in.Body.Description, in.Body.Look)
+		}, rules)
 	})
 
 	huma.Register(v1, huma.Operation{
@@ -344,7 +434,7 @@ func registerVoices(v1 huma.API, rules *core.Core) {
 	})
 }
 
-func oneVoice(ctx context.Context, public string, do func(uuid.UUID) (*dbgen.Voice, error)) (*body[Voice], error) {
+func oneVoice(ctx context.Context, public string, do func(uuid.UUID) (*dbgen.Voice, error), rules *core.Core) (*body[Voice], error) {
 	id, err := parseID("voice", public)
 	if err != nil {
 		return nil, explain(ctx, err)
@@ -353,7 +443,11 @@ func oneVoice(ctx context.Context, public string, do func(uuid.UUID) (*dbgen.Voi
 	if err != nil {
 		return nil, explain(ctx, err)
 	}
-	return answer(showVoice(voice)), nil
+	favourite, err := rules.IsFavourite(ctx, caller(ctx), id)
+	if err != nil {
+		return nil, explain(ctx, err)
+	}
+	return answer(showVoice(voice, favourite)), nil
 }
 
 func readFile(file huma.FormFile) ([]byte, error) {

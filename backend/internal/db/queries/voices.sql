@@ -3,9 +3,11 @@
 SELECT * FROM voices WHERE id = $1 AND deleted_at IS NULL AND (workspace_id = $2 OR workspace_id IS NULL);
 
 -- name: ListVoices :many
-SELECT * FROM voices
- WHERE deleted_at IS NULL AND status = 'ready' AND (workspace_id = @workspace_id OR workspace_id IS NULL)
-   AND (@owner::text = '' OR (@owner = 'mine') = (workspace_id IS NOT NULL))
+SELECT sqlc.embed(voices), (f.voice_id IS NOT NULL)::boolean AS favourite
+  FROM voices LEFT JOIN voice_favourites f ON f.voice_id = voices.id AND f.workspace_id = @workspace_id::uuid
+ WHERE deleted_at IS NULL AND status = 'ready' AND (voices.workspace_id = @workspace_id OR voices.workspace_id IS NULL)
+   AND (@owner::text = '' OR (@owner = 'mine') = (voices.workspace_id IS NOT NULL))
+   AND (NOT @favourites::boolean OR f.voice_id IS NOT NULL)
    AND (@language::text = '' OR language = @language)
    AND (@gender::text = '' OR gender = @gender)
    AND (@search::text = '' OR strpos(lower(name || ' ' || description), lower(@search)) > 0)
@@ -20,8 +22,8 @@ SELECT count(*)::int FROM voices
  WHERE workspace_id = $1 AND deleted_at IS NULL AND status IN ('creating', 'ready');
 
 -- name: CreateVoice :one
-INSERT INTO voices (workspace_id, kind, name, description, language, status)
-VALUES ($1, 'instant_clone', $2, $3, $4, 'creating') RETURNING *;
+INSERT INTO voices (workspace_id, kind, name, description, language, look, status)
+VALUES ($1, 'instant_clone', $2, $3, $4, $5, 'creating') RETURNING *;
 
 -- name: RecordConsent :exec
 INSERT INTO voice_consents (voice_id, speaker, speaker_name, statement_version, statement_text,
@@ -39,7 +41,8 @@ UPDATE voices SET status = 'failed', deleted_at = now()
  WHERE status = 'creating' AND created_at < now() - interval '15 minutes';
 
 -- name: UpdateVoice :one
-UPDATE voices SET name = coalesce(sqlc.narg(name), name), description = coalesce(sqlc.narg(description), description)
+UPDATE voices SET name = coalesce(sqlc.narg(name), name), description = coalesce(sqlc.narg(description), description),
+                  look = coalesce(sqlc.narg(look), look)
  WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status = 'ready' RETURNING *;
 
 -- name: StartDeletingVoice :one
@@ -61,3 +64,12 @@ ON CONFLICT (provider, provider_voice_id) DO UPDATE
 -- Library voices the provider no longer lists stop being offered.
 UPDATE voices SET status = 'deleted', deleted_at = now()
  WHERE kind = 'library' AND deleted_at IS NULL AND NOT (provider_voice_id = ANY(@listed::text[]));
+
+-- name: AddFavourite :exec
+INSERT INTO voice_favourites (workspace_id, voice_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: DropFavourite :exec
+DELETE FROM voice_favourites WHERE workspace_id = $1 AND voice_id = $2;
+
+-- name: IsFavourite :one
+SELECT EXISTS (SELECT 1 FROM voice_favourites WHERE workspace_id = $1 AND voice_id = $2)::boolean;

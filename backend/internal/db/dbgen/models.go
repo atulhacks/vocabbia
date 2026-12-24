@@ -126,6 +126,7 @@ type Job struct {
 	CreatedAt      time.Time
 	StartedAt      *time.Time
 	FinishedAt     *time.Time
+	RemovedAt      *time.Time
 }
 
 type LinkCode struct {
@@ -202,6 +203,13 @@ type RequestCount struct {
 	Requests    int32
 }
 
+type Session struct {
+	TokenHash []byte
+	UserID    uuid.UUID
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
 type SpeechSlot struct {
 	Holder      uuid.UUID
 	WorkspaceID uuid.UUID
@@ -253,6 +261,7 @@ type User struct {
 	Role          string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	GoogleID      *string
 }
 
 type Voice struct {
@@ -270,6 +279,7 @@ type Voice struct {
 	CreatedAt       time.Time
 	DeletedAt       *time.Time
 	Gender          string
+	Look            string
 }
 
 type VoiceConsent struct {

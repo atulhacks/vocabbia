@@ -50,7 +50,7 @@ func (c *Core) Queue(ctx context.Context, caller *Caller, s Speech, idempotency 
 		return nil, err
 	}
 	priority := min(4, max(1, int(caller.Plan.Priority)/10)) // River runs 1 first.
-	id, earlier, err := c.open(ctx, caller, s, "queued", idempotency, 24*time.Hour, func(tx pgx.Tx, id uuid.UUID) error {
+	id, earlier, err := c.open(ctx, caller, speech(s), "queued", idempotency, 24*time.Hour, func(tx pgx.Tx, id uuid.UUID) error {
 		_, err := c.queue.InsertTx(ctx, tx, LongSpeech{id}, &river.InsertOpts{Priority: priority})
 		return err
 	})
@@ -95,6 +95,30 @@ func (c *Core) Cancel(ctx context.Context, caller *Caller, id uuid.UUID) (*dbgen
 	})
 	if err != nil {
 		return nil, err
+	}
+	return c.Job(ctx, caller, id)
+}
+
+// RemoveJob takes finished work out of the library. It is wiped a day later.
+func (c *Core) RemoveJob(ctx context.Context, caller *Caller, id uuid.UUID) error {
+	if _, err := c.Job(ctx, caller, id); err != nil {
+		return err
+	}
+	changed, err := c.queries.RemoveJob(ctx, dbgen.RemoveJobParams{ID: id, WorkspaceID: caller.Workspace})
+	if err == nil && changed == 0 {
+		return fail(TooLate, "This is still being made. Remove it when it has finished.")
+	}
+	return err
+}
+
+// RestoreJob undoes RemoveJob for a day.
+func (c *Core) RestoreJob(ctx context.Context, caller *Caller, id uuid.UUID) (*dbgen.Job, error) {
+	changed, err := c.queries.RestoreJob(ctx, dbgen.RestoreJobParams{ID: id, WorkspaceID: caller.Workspace})
+	if err != nil {
+		return nil, err
+	}
+	if changed == 0 {
+		return nil, fail(NotFound, "This is gone and can no longer be brought back.")
 	}
 	return c.Job(ctx, caller, id)
 }

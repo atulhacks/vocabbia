@@ -53,6 +53,9 @@ func identify(hc huma.Context, rules *core.Core, secrets Secrets) (*core.Caller,
 	if !same(token, secrets.Internal) {
 		return rules.EnterWithKey(hc.Context(), token)
 	}
+	if session := hc.Header("X-Session"); session != "" { // The website never says which workspace: the session does.
+		return rules.EnterWithSession(hc.Context(), session)
+	}
 	workspace, err := uuid.Parse(strings.TrimPrefix(hc.Header("X-Workspace-Id"), "ws_"))
 	source := hc.Header("X-Source")
 	if err != nil || source != "web" && source != "telegram" {

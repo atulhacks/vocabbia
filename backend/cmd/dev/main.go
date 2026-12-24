@@ -108,7 +108,8 @@ func command(ctx context.Context, folder string, extra []string, name string, ar
 	c.Dir = folder
 	// The keys are only for this computer. cmd/try knows them too.
 	c.Env = append(append(os.Environ(), "DATABASE_URL="+databaseURL, "LOG_FORMAT=text",
-		"INTERNAL_KEY=dev-internal", "ADMIN_KEY=dev-admin", "STORAGE_FOLDER="+audioFolder), extra...)
+		"INTERNAL_KEY=dev-internal", "ADMIN_KEY=dev-admin", "STORAGE_FOLDER="+audioFolder,
+		"DEV_SIGN_IN=true", "API_URL=http://127.0.0.1:4000"), extra...)
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
 	c.Cancel = func() error { return c.Process.Signal(syscall.SIGTERM) }
 	c.WaitDelay = 10 * time.Second

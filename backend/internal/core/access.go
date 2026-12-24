@@ -89,6 +89,9 @@ func (c *Core) Allow(ctx context.Context, caller *Caller, scope string) error {
 	if caller.Plan != nil {
 		limit = caller.Plan.RequestsPerMinute
 	}
+	if caller.Source == "web" { // One screen makes many small requests. What costs credits is limited by turns.
+		limit = max(limit, 300)
+	}
 	count, err := c.queries.CountRequest(ctx, caller.Workspace)
 	if err != nil {
 		return err

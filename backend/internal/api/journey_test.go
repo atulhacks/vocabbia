@@ -50,7 +50,7 @@ func newWorld(t *testing.T) *world {
 	if err := rules.RefreshLibrary(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(New(log, healthy(), rules, Secrets{Internal: "internal", Admin: "admin"}))
+	server := httptest.NewServer(New(log, healthy(), rules, Secrets{Internal: "internal", Admin: "admin", Anyone: true}))
 	t.Cleanup(server.Close)
 	return &world{t, server.URL, pool, rules, provider}
 }
@@ -504,23 +504,30 @@ type form struct {
 
 func cloneRequest(t *testing.T, clip []byte, fields map[string]string) *form {
 	t.Helper()
-	f := &form{}
-	m := multipart.NewWriter(&f.data)
 	all := map[string]string{"name": "Nani", "language": "hi", "speaker": "self", "speaker_name": "Ravi", "consent": "true"}
 	for k, v := range fields {
 		all[k] = v
 	}
-	for k, v := range all {
+	return newForm(t, all, map[string][]byte{"audio": clip})
+}
+
+func newForm(t *testing.T, fields map[string]string, files map[string][]byte) *form {
+	t.Helper()
+	f := &form{}
+	m := multipart.NewWriter(&f.data)
+	for k, v := range fields {
 		if err := m.WriteField(k, v); err != nil {
 			t.Fatal(err)
 		}
 	}
-	part, err := m.CreateFormFile("audio", "../../evil.exe")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := part.Write(clip); err != nil {
-		t.Fatal(err)
+	for name, data := range files {
+		part, err := m.CreateFormFile(name, "../../evil.exe")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(data); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := m.Close(); err != nil {
 		t.Fatal(err)

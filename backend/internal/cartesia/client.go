@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 )
 
@@ -21,6 +22,7 @@ const (
 	defaultURL = "https://api.cartesia.ai"
 	version    = "2026-08-14"
 	model      = "sonic-3.6"
+	listener   = "ink-whisper"
 
 	// MaxClip is the largest recording Cartesia accepts for a clone.
 	MaxClip = 16 << 20
@@ -55,7 +57,7 @@ func New(key, address string) *Client {
 		Proxy:                 http.ProxyFromEnvironment,
 		DialContext:           (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
 		TLSHandshakeTimeout:   5 * time.Second,
-		ResponseHeaderTimeout: 60 * time.Second,
+		ResponseHeaderTimeout: 2 * time.Minute,
 		MaxIdleConnsPerHost:   20,
 		IdleConnTimeout:       90 * time.Second,
 		ForceAttemptHTTP2:     true,
@@ -180,6 +182,67 @@ func (c *Client) Clone(ctx context.Context, name, language, filename string, cli
 	return voice.ID, nil
 }
 
+// Transcribe returns the words in a recording. The language matters: without the right one the
+// words can come back translated.
+func (c *Client) Transcribe(ctx context.Context, filename, language string, recording []byte) (string, error) {
+	var form bytes.Buffer
+	w := multipart.NewWriter(&form)
+	for field, value := range map[string]string{"model": listener, "language": language} {
+		if err := w.WriteField(field, value); err != nil {
+			return "", err
+		}
+	}
+	part, err := w.CreateFormFile("file", filename)
+	if err != nil {
+		return "", err
+	}
+	if _, err := part.Write(recording); err != nil {
+		return "", err
+	}
+	if err := w.Close(); err != nil {
+		return "", err
+	}
+	var heard struct {
+		Text string `json:"text"`
+	}
+	err = c.json(ctx, http.MethodPost, "/stt", w.FormDataContentType(), form.Bytes(), &heard)
+	return heard.Text, err
+}
+
+// Preview opens Cartesia's own sample of a library voice, which uses no credits. The caller must
+// close it.
+func (c *Client) Preview(ctx context.Context, id string) (io.ReadCloser, string, error) {
+	var voice struct {
+		Preview string `json:"preview_file_url"`
+	}
+	path := "/voices/" + url.PathEscape(id)
+	if err := c.json(ctx, http.MethodGet, path+"?"+url.Values{"expand[]": {"preview_file_url"}}.Encode(), "", nil, &voice); err != nil {
+		return nil, "", err
+	}
+	address, err := url.Parse(voice.Preview)
+	if err != nil || voice.Preview == "" {
+		return nil, "", ErrNotFound
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, voice.Preview, nil)
+	if err != nil {
+		return nil, "", err
+	}
+	// Our key goes to Cartesia and nowhere else, whatever address they send.
+	if ours, _ := url.Parse(c.url); address.Host == ours.Host || address.Scheme == "https" && strings.HasSuffix(address.Hostname(), ".cartesia.ai") {
+		request.Header.Set("Authorization", "Bearer "+c.key)
+		request.Header.Set("Cartesia-Version", version)
+	}
+	answer, err := c.http.Do(request)
+	if err != nil {
+		return nil, "", fmt.Errorf("%w: %w", ErrUnavailable, err)
+	}
+	if answer.StatusCode != http.StatusOK {
+		_ = answer.Body.Close()
+		return nil, "", fmt.Errorf("%w: the sample answered %d", ErrNotFound, answer.StatusCode)
+	}
+	return answer.Body, answer.Header.Get("Content-Type"), nil
+}
+
 // DeleteVoice succeeds if the voice is already gone.
 func (c *Client) DeleteVoice(ctx context.Context, id string) error {
 	err := c.json(ctx, http.MethodDelete, "/voices/"+url.PathEscape(id), "", nil, nil)
@@ -220,7 +283,7 @@ func (c *Client) Library(ctx context.Context) ([]Voice, error) {
 }
 
 func (c *Client) json(ctx context.Context, method, path, contentType string, body []byte, into any) error {
-	ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	answer, err := c.do(ctx, method, path, contentType, body)
 	if err != nil {

@@ -31,15 +31,17 @@ type Voice struct {
 	Language    string    `json:"language" example:"hi"`
 	Gender      string    `json:"gender,omitempty"`
 	Owner       string    `json:"owner" enum:"library,mine"`
+	Favourite   bool      `json:"favourite"`
+	Look        string    `json:"look,omitempty" doc:"The colours the owner chose in the studio."`
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-func showVoice(v *dbgen.Voice) Voice {
+func showVoice(v *dbgen.Voice, favourite bool) Voice {
 	owner := "library"
 	if v.WorkspaceID != nil {
 		owner = "mine"
 	}
-	return Voice{publicID("voice", v.ID), v.Name, v.Description, v.Language, v.Gender, owner, v.CreatedAt}
+	return Voice{publicID("voice", v.ID), v.Name, v.Description, v.Language, v.Gender, owner, favourite, v.Look, v.CreatedAt}
 }
 
 // Job is one piece of work.
@@ -48,7 +50,7 @@ type Job struct {
 	Kind        string         `json:"kind"`
 	Status      string         `json:"status" enum:"queued,running,succeeded,failed,cancelled"`
 	Title       string         `json:"title" doc:"The first words of the text."`
-	Text        string         `json:"text,omitempty" doc:"The whole text. Left out of lists."`
+	Text        string         `json:"text,omitempty" doc:"What was said, or what was heard. Left out of lists."`
 	VoiceID     string         `json:"voice_id,omitempty"`
 	Progress    *core.Progress `json:"progress,omitempty"`
 	CreditsUsed *int64         `json:"credits_used,omitempty"`
@@ -73,6 +75,10 @@ func showJob(j *dbgen.Job, whole bool) Job {
 		var said core.Speech
 		if json.Unmarshal(j.Input, &said) == nil {
 			job.Text = said.Text
+		}
+		var heard core.Transcript
+		if j.Kind == "transcription" && json.Unmarshal(j.Result, &heard) == nil {
+			job.Text = heard.Text
 		}
 	}
 	if len(j.Result) > 0 {
