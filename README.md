@@ -53,4 +53,4 @@ To change the database, add a new numbered file in `backend/internal/db/migratio
 
 ## Deploy
 
-`render.yaml` describes every service. Values marked `sync: false` are typed into Render's dashboard by hand. On Render, choose **New → Blueprint** and pick this repository. New commits deploy only after GitHub's checks pass. `compose.yaml` runs the same images on any server with Docker.
+`render.yaml` describes every service. Values marked `sync: false` are typed into Render's dashboard by hand. On Render, choose **New → Blueprint** and pick this repository. New commits deploy only after GitHub's checks pass, and only the folder the newest commit changed. So push backend and website commits one at a time, or deploy the other service by hand. `compose.yaml` runs the same images on any server with Docker.

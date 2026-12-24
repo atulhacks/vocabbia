@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 export default {
   output: "standalone",
   agentRules: false,
+  experimental: { agentUpgrade: false }, // Or `next dev` writes files into the project.
   outputFileTracingRoot: import.meta.dirname,
   poweredByHeader: false,
   headers: async () => [
