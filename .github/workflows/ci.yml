@@ -1,0 +1,61 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_USER: vocabbia, POSTGRES_PASSWORD: vocabbia }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U vocabbia" --health-interval 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://vocabbia:vocabbia@127.0.0.1:5432/vocabbia?sslmode=disable
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: Generated code is up to date
+        run: go generate ./... && git diff --exit-code
+      - run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
+      - run: go test -race ./...
+      - name: Known security problems
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with: { package_json_file: web/package.json }
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix: { folder: [backend, web] }
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build ${{ matrix.folder }}

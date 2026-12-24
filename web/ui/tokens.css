@@ -1,0 +1,45 @@
+/* Vocabbia design tokens, from docs/DESIGN.md. Import after tailwindcss. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+
+  /* Fixed colours. White text on tangerine is only 2.6:1, so never use it. */
+  --color-tangerine: #ff7a1a;
+  --color-bubblegum: #ffb8d4;
+  --color-mango: #ffc22e;
+  --color-plum: #2a1633;
+  --color-cream: #fff1e8;
+  --color-lagoon: #2fb5ac; /* voices only */
+  --color-berry: #d4246a; /* voices only */
+
+  /* Roles that change between light and dark. */
+  --color-page: light-dark(#ffffff, #1b0b20);
+  --color-panel: light-dark(#ffeef3, #2c1535);
+  --color-raised: light-dark(#ffffff, #3a1e45);
+  --color-ink: light-dark(#2a1633, #fff1e8);
+  --color-quiet: light-dark(#68526e, #cdb7d2);
+  --color-line: light-dark(#e8d3db, #4b2c57);
+  --color-edge: light-dark(#8e7893, #9c84a3);
+  --color-link: light-dark(#b23f00, #ffa05c);
+  --color-good: light-dark(#0b7a4b, #7adcae);
+  --color-bad: light-dark(#c4153f, #ff9bac);
+  --color-hero: light-dark(#ffb8d4, #7a1b52);
+
+  /* Corners say what a thing is: fields 16, scenes 36, anything you press fully round. */
+  --radius-field: 16px;
+  --radius-scene: 36px;
+
+  --breakpoint-*: initial;
+  --breakpoint-md: 900px;
+  --breakpoint-lg: 1080px;
+}

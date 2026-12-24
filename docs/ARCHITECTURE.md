@@ -1,0 +1,129 @@
+# Architecture
+
+## The shape
+
+```text
+ Browser ──► web (Next.js) ─┐
+ Telegram ─► bot (Go) ──────┼──► api (Go) ────► Postgres   accounts, credits, jobs, queue
+ Developer ─────────────────┘        │              │
+ Razorpay ─── payment webhooks ─────►│              │
+                                     │              ▼
+                                     │           worker ──► file storage (S3 API)
+                                     │              │
+                                     └── Cartesia gateway ──► Cartesia
+```
+
+- **api** holds every business rule. If it isn't in the API, it doesn't exist.
+- **web** and **bot** only show screens and call the API.
+- **worker** does anything slow: long scripts, clones, transcription, sending audio to Telegram, cleanup.
+- **Only `backend/internal/cartesia` may call Cartesia.** Swapping or adding a provider touches one folder.
+
+## Stack
+
+Versions checked on 24 December 2026.
+
+| Part | Choice | Why |
+|---|---|---|
+| Backend | Go 1.27 | Fast, small, easy to run, and good at many slow connections at once |
+| API | Go's own router with Huma 2 | One Go type validates a request and writes the API docs |
+| Database | Postgres 18, pgx, sqlc, goose | We write SQL, and sqlc turns it into checked Go code |
+| Queue | River, inside Postgres | A job and its credits are saved in one step, so neither exists without the other |
+| Sign-in | Our own, in the API: email link and Google | Sessions stay in our database, and every client uses the same rules |
+| Bot | go-telegram/bot | Current with Telegram's API, no other dependencies |
+| Payments | Razorpay Go SDK, Telegram Stars | As decided |
+| Website | TypeScript, Next.js 16.5, React 19.3, Tailwind 4.3 | Standalone output runs in any container |
+| Components | shadcn/ui, Motion, TanStack Query and Table, wavesurfer.js | We own the component code, so it can look like Vocabbia |
+| 3D | three.js, React Three Fiber 9 | Fiber 9 needs React 19.0 to 19.3, so pin React |
+| Tests | Go's own test tool, Playwright | Real Postgres in tests, and real browser flows |
+
+The website's API types are generated from the API's own reference, so the two languages can't disagree.
+
+**No Redis.** River, speech slots, rate limits and bot steps all fit in Postgres at our size. That is one less service to pay for and to break.
+
+## Folders
+
+```text
+backend/                 one Go program: vocabbia api | worker | bot | migrate
+  cmd/vocabbia/          starts the chosen service
+  cmd/dev/               runs everything on a developer's computer
+  internal/
+    api/                 /v1 (customers), /internal (web and bot), /admin, /webhooks
+    bot/                 screens and buttons only
+    worker/              queue jobs and scheduled jobs
+    db/                  migrations, SQL queries and the Go code made from them
+    config/, web/        settings, logging, running a web server
+    core/, cartesia/, billing/   added in the phase that needs them
+web/                     Next.js: marketing, studio, developer docs, admin
+  ui/                    design tokens, components, Bia
+```
+
+The linter enforces the direction (`backend/.golangci.yml`). For example, the bot can't touch the database.
+
+## How speech is made
+
+1. The API checks the key or session, then the plan, scope and rate limit.
+2. It counts characters and **holds** that many credits. No active plan or too few credits stops here.
+3. **Short text** streams back as it is generated. **Long text** becomes a job: the API saves the job and queues it in one transaction, answers `202`, and the worker takes over.
+4. The gateway takes a speech slot, calls Cartesia, then releases the slot.
+5. The audio is stored. Credits are **settled** on success or **given back** on failure.
+6. The web page updates live, the bot sends the audio, and the customer's webhook fires.
+
+A minute-by-minute check releases holds left behind by a crash.
+
+## Five slots for everyone
+
+The Startup plan allows 5 speech requests at once. This is the tightest limit in the system.
+
+- Five slot rows in Postgres cover the API and the worker together. A limit inside the queue would miss live streams.
+- Three slots are kept for live requests and two for long jobs. Idle slots can be borrowed.
+- Each slot has a time limit, so a crashed process can't keep one.
+- Each customer gets only their plan's share, and waiting turns alternate between customers.
+- Past a short wait, people see their place in line. Past the queue limit, the API answers `503` with `Retry-After`.
+- Paid Cartesia plans also queue up to 10 times the limit. We treat that as a safety net only.
+- The slot count is a setting, so moving to Scale (15 slots) needs no code change.
+
+## When things go wrong
+
+| Problem | What happens |
+|---|---|
+| Cartesia times out or returns 5xx | One retry if no audio was sent yet, otherwise credits return |
+| Cartesia keeps failing | A circuit breaker pauses new work for 30 seconds and shows a clear message |
+| Our Cartesia credits run low | Alerts at 70%, 85% and 95%; new sales pause |
+| Postgres is down | Everything stops with a clear error, and work continues where it left off |
+| A payment webhook repeats | Its ID is already stored, so nothing happens twice |
+| A payment webhook never arrives | An hourly check compares subscriptions with Razorpay |
+| Telegram repeats an update | Its ID is remembered for a day |
+
+## Security and privacy
+
+- API keys and access codes are stored only as hashes and shown once.
+- The Cartesia key lives only in `api` and `worker`. We never give browsers Cartesia tokens, because that use would skip our credits.
+- Every query for customer data goes through a function that requires a workspace ID, and tests try to read across workspaces.
+- Voice samples are deleted 30 days after cloning. Generated audio is kept 90 days. Consent records stay while the voice exists, then as long as legal advice requires.
+- Uploads are checked by content, not file name, and limited to 16 MB, which is Cartesia's limit.
+- Logs never contain script text, keys or audio links.
+- Customer webhook addresses are blocked from reaching private networks.
+
+## Hosting on Render
+
+| Service | Smallest paid size | Per month |
+|---|---|---|
+| web, api, bot, worker | 4 × $7 | $28 |
+| Postgres | 256 MB | $6 |
+| **Total** | | **$34** |
+
+File storage and email are extra. Sizes are a starting point; the load test in phase 6 decides the real ones.
+
+- Free Render services aren't suitable: web services sleep after 15 minutes, and free Postgres expires after 30 days.
+- One `render.yaml` describes everything. Migrations run as the pre-deploy step of `api` only.
+- Paid Postgres includes recovery to any point in the past 3 days on the Hobby workspace. We add a nightly export to our own storage.
+- **Moving hosts:** the backend and the website are two Docker images that need only `DATABASE_URL`, S3 settings and secrets. A `compose.yaml` runs the same images on a VPS or locally. Nothing uses a Render-only feature.
+
+## Choices to revisit
+
+| Choice | Revisit when |
+|---|---|
+| One Cartesia account for everyone | Speech waits pass 10 seconds at busy times |
+| Bot as a separate $7 service | Cost matters more than separation; it can run inside `api` |
+| No Redis | Limits and slots become a measurable share of database work in the phase 6 load test |
+| `jobs` as one table | It passes about 50 million rows, then partition by month |

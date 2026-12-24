@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Vocabbia design preview</title>
+<meta name="claude:search" content="Interactive design prototype for Vocabbia, a voice cloning studio. It has a full website, a working studio app, a Telegram bot to tap through, and a design system. The 3D mascot Bia is a stack of soft rings that move with sound. Bold pink, tangerine, yellow and plum toy-like look.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Devanagari:wdth,wght@75..125,300..800&family=Modak&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><span class="bar-name">Design preview</span><nav aria-label="Preview sections" id="views">
+<button data-view="site" aria-current="page">Website</button><button data-view="studio">Studio</button><button data-view="bot">Telegram</button><button data-view="look">Design</button></nav></header>
+<main id="main">
+
+<div class="view" id="v-site">
+<section class="hero" id="hero" aria-labelledby="hero-t">
+ <div class="stage" id="hero-stage" aria-hidden="true"><img class="still" alt=""></div>
+ <div class="site-nav"><span class="logo">Vocabbia</span><nav aria-label="Website"><a href="#how">How it works</a><a href="#langs">Languages</a><a href="#plans">Plans</a></nav><button class="btn small dark" data-view="studio">Open the studio</button></div>
+ <div class="hero-text"><h1 id="hero-t" tabindex="-1">Type anything. Hear it in your voice.</h1>
+ <p>Talk for ten seconds and Vocabbia learns how you sound. Then it reads whatever you type, on the web, in Telegram or from your own app.</p>
+ <div class="row"><a class="btn dark" href="#plans">See plans</a><button class="btn light" id="hero-play"><svg><use href="#i-play"/></svg><span>Hear Bia talk</span></button></div></div>
+ <div class="cast"><p class="caption" id="hero-cap" aria-hidden="true"></p><div class="cast-row" id="cast" role="group" aria-label="Sample voices"></div></div>
+</section>
+
+<section class="band how" id="how" aria-labelledby="how-t"><div class="in"><h2 id="how-t">Watch your voice fill up</h2>
+<ol class="steps"><li><img data-shot="step1" alt="Bia asleep, with two of seven rings coloured in"><h3>Talk for ten seconds</h3><p>Read a short paragraph into your phone or laptop. Each ring lights up as Bia hears enough of you.</p></li>
+<li><img data-shot="step2" alt="Bia still asleep, with five rings coloured in"><h3>Say that it’s yours</h3><p>Read one sentence of consent aloud. Nobody can clone a voice without its owner agreeing.</p></li>
+<li><img data-shot="step3" alt="Bia awake and cheering, with every ring coloured in"><h3>Type, and listen</h3><p>Bia wakes up and speaks as you. Choose a feeling and a speed, then save the audio.</p></li></ol></div></section>
+
+<section class="band langs" id="langs" aria-labelledby="langs-t"><div class="in"><div class="langs-head"><h2 id="langs-t">Say hello in 44 languages</h2><p>Tap a line to hear it. Eleven Indian languages are included, and your own voice can take on a new accent.</p></div><div id="lang-list"></div></div></section>
+
+<section class="band ways" id="ways" aria-labelledby="ways-t"><div class="in"><h2 id="ways-t">One plan, three ways to use it</h2>
+<div class="ways-grid">
+<article class="way way-bot"><div><h3>In Telegram</h3><p>Send a message, get a voice note back. Every step is a button.</p><button class="btn light small" data-view="bot">Try the bot</button></div>
+<div class="tg-mini" aria-hidden="true"><p class="them txt">Hi Ravi! Send me any text and I’ll say it.</p><p class="me">Happy birthday, Nani! See you on Sunday.</p><div class="them"><span class="pp"><svg><use href="#i-play"/></svg></span><span class="pills" data-pills="Happy birthday, Nani! See you on Sunday." data-n="26"></span></div><div class="keys"><span>Change voice</span><span>Feeling</span><span>Speed</span><span>Save file</span></div></div></article>
+<article class="way way-web"><div><h3>In the studio</h3><p>Write long scripts, compare voices and keep everything you’ve made.</p><button class="btn dark small" data-view="studio">Open the studio</button></div><div class="fan" id="fan" aria-hidden="true"></div></article>
+<article class="way way-api"><div><h3>From your own app</h3><p>One request in, audio out. Included from the Creator plan.</p></div><pre tabindex="0" aria-label="Example request"><code>curl https://api.example.com/v1/speech \
+  -H "Authorization: Bearer $VOCABBIA_KEY" \
+  -d '{"voice_id": "asha",
+       "text": "Your cab is here."}' \
+  --output cab.mp3</code></pre></article></div></div></section>
+
+<section class="band plans" id="plans" aria-labelledby="plans-t"><div class="in"><div class="plans-head"><h2 id="plans-t">Pick how much you want to say</h2><p>Each ring is 20,000 credits, about 27 minutes of speech. One credit is one character.</p></div><div class="towers" id="towers"></div>
+<p class="fine">Prices are proposals and leave out GST. There’s no free plan. If someone gave you an access code, you can use it instead of paying.</p></div></section>
+
+<section class="band faq" aria-labelledby="faq-t"><div class="in faq-in"><h2 id="faq-t">Before you ask</h2><div>
+<details><summary>Can I clone someone else’s voice?</summary><p>Only if they agree and say so in a recording. We keep that recording with the voice, and anyone can report a voice that was made without permission.</p></details>
+<details><summary>What if I run out of credits?</summary><p>Your text stays where it is. You can move up a plan straight away, or wait for your credits to refill on your renewal date.</p></details>
+<details><summary>Do failed attempts cost credits?</summary><p>No. If something goes wrong, the credits come back by themselves.</p></details>
+<details><summary>Can I use the audio in my work?</summary><p>Yes, every plan covers commercial use. Downloads are labelled as AI-made audio.</p></details>
+<details><summary>How do I cancel?</summary><p>In the studio under Plan, or in the bot under My plan. You keep your credits until the end of the month you paid for.</p></details></div></div></section>
+<footer class="foot"><div class="in"><div class="foot-top"><p>Your words, in a voice people know.</p><nav aria-label="Footer"><a href="#how">How it works</a><a href="#langs">Languages</a><a href="#plans">Plans</a><button data-view="studio">Studio</button><button data-view="bot">Telegram bot</button></nav></div></div><div class="giant" aria-hidden="true">Vocabbia</div></footer>
+</div>
+
+<div class="view studio" id="v-studio" hidden><aside class="side"><span class="logo">Vocabbia</span><nav id="nav" aria-label="Studio"></nav><button class="meter" data-go="plan"><span>Credits left</span><b data-credits></b><i><i data-meter></i></i><small>Refills on 14 January</small></button></aside><div class="screen" id="screen"></div></div>
+
+<div class="view" id="v-bot" hidden><section class="bot"><div class="in bot-in"><div class="bot-text"><h1 tabindex="-1">A bot anyone can finish by tapping</h1><p>Pick a journey, or type to Bia yourself. The note under the list explains each screen as you go.</p><div class="journeys" id="journeys" role="group" aria-label="Journeys"></div><p class="why" id="why" aria-live="polite"></p></div>
+<div class="phone"><div class="tg-head"><img data-shot="bia" alt=""><div><b>Vocabbia</b><span id="tg-state">bot</span></div></div><div class="chat" id="chat" tabindex="0" aria-label="Chat with the Vocabbia bot"></div><form class="tg-in" id="tg-form"><input id="tg-text" autocomplete="off" maxlength="300" placeholder="Message" aria-label="Message to the bot"><button aria-label="Send"><svg><use href="#i-send"/></svg></button></form></div></div></section></div>
+
+<div class="view" id="v-look" hidden>
+<section class="look-hero"><div class="stage" id="look-stage" aria-hidden="true"><img class="still" alt=""></div><div class="look-text"><h1 tabindex="-1">Bia is made of sound</h1><p>Seven soft rings, one for each band of sound, low notes at the bottom. There’s no mouth, so Bia fits every language. Tap Bia for a squish.</p><div class="moods" id="moods" role="group" aria-label="Moods"></div><p class="mood-note" id="mood-note" aria-live="polite"></p></div></section>
+<section class="band crowd"><div class="in"><h2>Every voice gets its own Bia</h2><p>Low voices are wide at the base, high voices are slim. You can spot a voice by its shape and stripes before you read its name.</p><div class="lineup" id="lineup"></div></div></section>
+<section class="colours" aria-label="Colours" id="colours"></section>
+<section class="band type"><div class="in"><div class="type-a"><p class="modak" aria-label="Vocabbia, आवाज़">Vocabbia आवाज़</p><p>Modak, for the name and very little else. Its letters are as round as Bia’s rings.</p></div><div class="type-b"><p class="anek">Clear when it’s big. बड़ा हो तो भी साफ़।</p><p class="anek-s">Anek does all the reading work, from headlines to the smallest label. It was drawn in India for Indian scripts and Latin together, so Hindi never looks like an afterthought. हिंदी भी उतनी ही सहज लगती है।</p><p>Headlines are wide and extra bold. Reading text is regular width, 17 pixels or larger.</p></div></div></section>
+<section class="band parts"><div class="in"><h2>The parts it’s built from</h2><div class="parts-grid" id="parts"></div></div></section>
+</div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<svg class="defs" aria-hidden="true"><defs>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.6v14.8a1.2 1.2 0 0 0 1.8 1l12-7.4a1.2 1.2 0 0 0 0-2l-12-7.4a1.2 1.2 0 0 0-1.8 1z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2.2" fill="currentColor"/><rect x="14" y="4" width="5" height="16" rx="2.2" fill="currentColor"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="M3.5 11 20 3.6a.6.6 0 0 1 .8.8L13.4 21a.7.7 0 0 1-1.3-.1l-1.8-6.4-6.6-2.2a.7.7 0 0 1-.2-1.3z" fill="currentColor"/></symbol>
+<symbol id="i-speak" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8.5 6v12M13 9v6M17.5 4v16M21.5 10.5v3"/></g></symbol>
+<symbol id="i-voices" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5h6M6.5 10h11M5 15h14M7 20h10"/></g></symbol>
+<symbol id="i-clone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="8.5" y="3" width="7" height="11" rx="3.5"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V21"/></g></symbol>
+<symbol id="i-library" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><path d="M8 10v4M12 8.500v7M16 10v4"/></g></symbol>
+<symbol id="i-write" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 11h16M4 16h9M4 21h5"/></g></symbol>
+<symbol id="i-keys" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15.500" r="4.500"/><path d="m11.500 12 8-8M16 7.500l3 3"/></g></symbol>
+<symbol id="i-plan" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3" y="5.500" width="18" height="13.500" rx="3.500"/><path d="M3 10.500h18M7 15h3"/></g></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="2.200"/><circle cx="12" cy="12" r="2.200"/><circle cx="19" cy="12" r="2.200"/></g></symbol>
+<symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.500S3.500 15.600 3.500 9.300A4.700 4.700 0 0 1 12 6.600a4.700 4.700 0 0 1 8.500 2.700c0 6.300-8.500 11.200-8.500 11.200z" fill="var(--heart,none)" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 3 19.500h18z"/><path d="M12 10v4M12 17v.01"/></g></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0 4.500-4.500M12 15l-4.500-4.500M5 20h14" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</defs></svg>
+<script src="voices.js"></script><script src="sound.js"></script><script src="bia.js"></script><script src="app.js"></script>
+</body></html>

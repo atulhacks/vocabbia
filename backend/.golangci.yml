@@ -1,0 +1,30 @@
+version: "2"
+linters:
+  enable: [bodyclose, depguard, errorlint, gosec, misspell, revive, sloglint, unconvert]
+  settings:
+    depguard:
+      # Which part may use which (docs/ARCHITECTURE.md).
+      rules:
+        bot:
+          files: ["**/internal/bot/*.go"]
+          deny:
+            - pkg: github.com/atulhacks/vocabbia/backend/internal/db
+              desc: the bot only calls the API
+            - pkg: github.com/jackc/pgx
+              desc: the bot only calls the API
+        dev-tools:
+          files: ["**/internal/**/*.go", "**/cmd/vocabbia/*.go", "!$test", "!**/internal/dbtest/*.go"]
+          deny:
+            - pkg: github.com/fergusstrange/embedded-postgres
+              desc: only for tests and the dev command
+  exclusions:
+    generated: strict
+    presets: [std-error-handling]
+    paths: [internal/db/dbgen]
+    rules:
+      - path: _test\.go
+        linters: [gosec]
+      - path: cmd/dev/
+        linters: [gosec] # Runs only on a developer's computer, with a local password.
+formatters:
+  enable: [gofmt, goimports]

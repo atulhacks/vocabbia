@@ -1,0 +1,7 @@
+# Packages may run install scripts only when listed here.
+allowBuilds:
+  sharp: true
+
+# Refuse versions under three days old: that is when a hijacked release does its damage.
+minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true

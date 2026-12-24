@@ -1,0 +1,16 @@
+@import "tailwindcss";
+@import "../ui/tokens.css";
+
+@theme inline {
+  --font-sans: var(--font-anek), system-ui, sans-serif;
+  --font-logo: var(--font-modak), var(--font-anek), system-ui, sans-serif;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+}
+:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 3px;
+}

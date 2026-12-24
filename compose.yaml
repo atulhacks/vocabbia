@@ -1,0 +1,47 @@
+# Runs the same images as production on any server with Docker: docker compose up --build
+# Set POSTGRES_PASSWORD first (letters and numbers only), and put a proxy with HTTPS in front.
+x-backend: &backend
+  build: ./backend
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgres://vocabbia:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/vocabbia
+    PORT: "8080"
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vocabbia
+      POSTGRES_DB: vocabbia
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes: [postgres:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "vocabbia"]
+      interval: 5s
+      retries: 10
+  migrate:
+    <<: *backend
+    restart: "no"
+    command: vocabbia migrate
+    depends_on: { postgres: { condition: service_healthy } }
+  api:
+    <<: *backend
+    command: vocabbia api
+    ports: ["127.0.0.1:4000:8080"]
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  worker:
+    <<: *backend
+    command: vocabbia worker
+    depends_on: { migrate: { condition: service_completed_successfully } }
+  bot:
+    <<: *backend
+    command: vocabbia bot
+    ports: ["127.0.0.1:4001:8080"]
+  web:
+    build: ./web
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:8080"]
+
+volumes:
+  postgres:

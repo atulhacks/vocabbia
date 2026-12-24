@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "vocabbia", "runtimeExecutable": "go", "runtimeArgs": ["-C", "backend", "run", "./cmd/dev"], "port": 3000 },
+    { "name": "design-preview", "runtimeExecutable": "python3", "runtimeArgs": ["-m", "http.server", "4173", "--directory", "docs/preview"], "port": 4173 }
+  ]
+}
