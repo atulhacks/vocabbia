@@ -34,7 +34,7 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 | `PATCH /voices/{id}`, `DELETE /voices/{id}` | Rename, delete | 0 |
 | `GET /usage`, `GET /me` | Daily use, plan and credits left | 0 |
 
-`POST /speech/jobs` and `/jobs/{id}/audio` need file storage to be set up.
+`POST /speech/jobs` and `/jobs/{id}/audio` need file storage to be set up, as it is on the live service.
 
 **Later:** transcription and captions (phase 2), pronunciations and accents (phase 2), webhooks (phase 5).
 
