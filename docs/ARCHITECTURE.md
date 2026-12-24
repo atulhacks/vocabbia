@@ -28,15 +28,15 @@ Versions checked on 24 December 2026.
 | API | Go's own router with Huma 2 | One Go type validates a request and writes the API docs |
 | Database | Postgres 18, pgx, sqlc, goose | We write SQL, and sqlc turns it into checked Go code |
 | Queue | River, inside Postgres | A job and its credits are saved in one step, so neither exists without the other |
-| Sign-in | Our own, in the API: email link and Google | Sessions stay in our database, and every client uses the same rules |
+| Sign-in | Our own, in the API: Google now, email link once there is a domain to send from | Sessions stay in our database, and every client uses the same rules |
 | Bot | go-telegram/bot | Current with Telegram's API, no other dependencies |
 | Payments | Razorpay Go SDK, Telegram Stars | As decided |
 | Website | TypeScript, Next.js 16.5, React 19.3, Tailwind 4.3 | Standalone output runs in any container |
-| Components | shadcn/ui, Motion, TanStack Query and Table, wavesurfer.js | We own the component code, so it can look like Vocabbia |
-| 3D | three.js, React Three Fiber 9 | Fiber 9 needs React 19.0 to 19.3, so pin React |
+| Components | Our own, on native dialogs and popovers, with TanStack Query for data | The browser supplies the accessible behaviour, so there is little to ship or update |
+| 3D | three.js | One hand-built character needs no scene library |
 | Tests | Go's own test tool, Playwright | Real Postgres in tests, and real browser flows |
 
-The website's API types are generated from the API's own reference, so the two languages can't disagree.
+The website's API types are written by hand in `web/lib/api.ts`, and cover only what the studio uses.
 
 **No Redis.** River, speech slots, rate limits and bot steps all fit in Postgres at our size. That is one less service to pay for and to break.
 
@@ -57,7 +57,9 @@ backend/                 one Go program: vocabbia api | worker | bot | migrate
     audio/, storage/     checking recordings, keeping files
     billing/             added in phase 3
 web/                     Next.js: marketing, studio, developer docs, admin
-  ui/                    design tokens, components, Bia
+  app/                   pages, sign-in, and the proxy to the API
+  lib/                   server calls, data, sound, recording, looks
+  ui/                    design tokens, components, screens, Bia
 ```
 
 The linter enforces the direction (`backend/.golangci.yml`). For example, the bot can't touch the database.
@@ -99,9 +101,12 @@ The Startup plan allows 5 speech requests at once. This is the tightest limit in
 
 ## Security and privacy
 
+- **The browser only talks to the website.** `web/app/api/v1` adds the session and passes requests on, streaming both ways. The API works out the workspace from the session, so the website can't ask for someone else's.
+- Sessions are random tokens in a cookie that scripts can't read, stored as hashes, and last 60 days. Anything that changes data must come from our own pages.
 - API keys and access codes are stored only as hashes and shown once.
 - The Cartesia key lives only in `api` and `worker`. We never give browsers Cartesia tokens, because that use would skip our credits.
 - Every query for customer data goes through a function that requires a workspace ID, and tests try to read across workspaces.
+- Recordings sent for transcription are never stored. Work removed from the library is wiped a day later.
 - Voice samples are deleted 30 days after cloning. Generated audio is kept 90 days. Consent records stay while the voice exists, then as long as legal advice requires.
 - Uploads are checked by content, not file name, and limited to 16 MB, which is Cartesia's limit.
 - Logs never contain script text, keys or audio links.

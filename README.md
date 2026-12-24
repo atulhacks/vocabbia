@@ -22,6 +22,12 @@ make dev
 | API | http://localhost:4000/readyz |
 | Bot | http://localhost:4001/healthz |
 
+On your own computer the website signs you in with any email address. It then asks for an access code, which this makes:
+
+```bash
+curl -XPOST localhost:4000/admin/access-codes -H 'Authorization: Bearer dev-admin' -H 'Content-Type: application/json' -d '{"plan":"creator","days":30}'
+```
+
 The worker runs too, but has no address. `/readyz` says whether it is alive. The backend restarts by itself when a Go or SQL file changes. Local data lives in `.data`; delete that folder to start fresh. Private settings, such as a bot token, go in a `.env` file, which git ignores.
 
 ## Hear it speak
@@ -47,4 +53,4 @@ To change the database, add a new numbered file in `backend/internal/db/migratio
 
 ## Deploy
 
-`render.yaml` describes every service. On Render, choose **New → Blueprint** and pick this repository. New commits deploy only after GitHub's checks pass. `compose.yaml` runs the same images on any server with Docker.
+`render.yaml` describes every service. Values marked `sync: false` are typed into Render's dashboard by hand. On Render, choose **New → Blueprint** and pick this repository. New commits deploy only after GitHub's checks pass. `compose.yaml` runs the same images on any server with Docker.

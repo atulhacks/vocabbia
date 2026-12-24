@@ -99,7 +99,7 @@ Both fonts cover Devanagari and Latin, so Hindi looks as considered as English. 
 | Screen | Contents, in order | Empty state |
 |---|---|---|
 | Home (public) | Bia speaking, six voices to try, how it works, languages, three ways to use it, plans, questions | |
-| Sign in | Email link, Google | |
+| Sign in | Google; email link later | |
 | Choose a plan | Three towers, "I have an access code" | |
 | Speak | Script, starters, feeling, speed, cost and button; Bia and the voice picker; player | A sample line, ready to play |
 | Voices | Search, language, yours, favourites, cards that play | "Clone your first voice" |
@@ -115,7 +115,7 @@ The preview doesn't show sign in, plan checkout, pronunciation or admin yet. The
 
 ## Main flows
 
-**Speak:** type, press "Speak it", and the words light up as they are said. The result lands in the player and the library.
+**Speak:** type, press "Speak it", and the words light up as they are said. Where each word falls is worked out from its length and the pauses, so it is close, not exact. The result lands in the player and the library.
 
 **Clone a voice**
 1. Read a paragraph for ten seconds. The meter says "Good" or "Too noisy", and the rings fill.
@@ -128,7 +128,7 @@ The preview doesn't show sign in, plan checkout, pronunciation or admin yet. The
 
 ## Components
 
-shadcn/ui supplies accessible behaviour (dialogs, menus, forms, tables). We restyle it and build these ourselves: Bia, voice card, voice picker, script with word highlighting, player, recorder, ring tower, credit meter, usage chart, key row.
+Native dialogs, popovers and form controls supply the accessible behaviour. We style them and build these ourselves: Bia, voice card, voice picker, script with word highlighting, player, recorder, ring tower, credit meter, usage chart, key row.
 
 ## Motion
 

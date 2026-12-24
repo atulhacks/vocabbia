@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../ui/tokens.css";
+@import "../ui/studio.css";
 
 @theme inline {
   --font-sans: var(--font-anek), system-ui, sans-serif;
@@ -9,8 +10,12 @@
 body {
   background: var(--color-page);
   color: var(--color-ink);
+  font-size: 17px;
+  line-height: 1.55;
 }
-:focus-visible {
-  outline: 3px solid currentColor;
-  outline-offset: 3px;
+@layer base {
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
 }

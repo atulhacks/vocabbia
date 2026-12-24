@@ -14,9 +14,12 @@
     "check": "pnpm lint && pnpm typecheck && pnpm build"
   },
   "dependencies": {
+    "@tanstack/react-query": "5.108.9",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
@@ -24,6 +27,7 @@
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "@types/three": "0.188.0",
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2"
   }

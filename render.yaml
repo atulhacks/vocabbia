@@ -72,6 +72,10 @@ projects:
                 sync: false
               - key: S3_SECRET_ACCESS_KEY
                 sync: false
+              - key: GOOGLE_CLIENT_ID
+                sync: false # "Continue with Google". From Google's console, typed in by hand.
+              - key: GOOGLE_CLIENT_SECRET
+                sync: false
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
               - key: INTERNAL_KEY
@@ -151,6 +155,18 @@ projects:
             rootDir: web
             healthCheckPath: /healthz
             autoDeployTrigger: checksPass
+            envVars:
+              - key: API_URL
+                fromService: # Over Render's private network, never the internet.
+                  type: web
+                  name: vocabbia-api
+                  property: hostport
+              - key: INTERNAL_KEY
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: INTERNAL_KEY
+              # Once there is a domain, SITE_URL is added here: https://<your domain>
             scaling:
               minInstances: 2
               maxInstances: 4

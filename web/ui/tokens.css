@@ -25,6 +25,7 @@
   /* Roles that change between light and dark. */
   --color-page: light-dark(#ffffff, #1b0b20);
   --color-panel: light-dark(#ffeef3, #2c1535);
+  --color-press: light-dark(#ffdbe6, #43254f); /* a panel under the pointer */
   --color-raised: light-dark(#ffffff, #3a1e45);
   --color-ink: light-dark(#2a1633, #fff1e8);
   --color-quiet: light-dark(#68526e, #cdb7d2);

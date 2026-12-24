@@ -1,25 +1,15 @@
 import type { SVGProps } from "react";
-
-/** Seven ring colours and seven ring widths, bottom to top. Every voice has its own. */
-export interface BiaLook {
-  rings: readonly string[];
-  radii: readonly number[];
-}
-
-export const biaLook: BiaLook = {
-  rings: ["#FF7A1A", "#FFC22E", "#FF7A1A", "#FF8F36", "#FF7A1A", "#D4246A", "#FFC22E"],
-  radii: [0.94, 1.13, 1.2, 1.15, 1.02, 0.78, 0.47],
-};
+import { bia, type Look } from "@/lib/looks";
 
 const EMPTY = "#FFE9D9";
 
 /** The drawing shown until 3D Bia is ready, and wherever 3D is not available. */
 export function BiaFlat({
-  look = biaLook,
+  look = bia,
   awake = true,
   filled = 7,
   ...props
-}: { look?: BiaLook; awake?: boolean; filled?: number } & SVGProps<SVGSVGElement>) {
+}: { look?: Look; awake?: boolean; filled?: number } & SVGProps<SVGSVGElement>) {
   const feet = look.rings[1];
   return (
     <svg viewBox="0 0 200 200" aria-hidden="true" focusable="false" {...props}>

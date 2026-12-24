@@ -7,7 +7,8 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 | Who | How | Can reach |
 |---|---|---|
 | Developer | `Authorization: Bearer voc_live_…` | `/v1`, limited by the key's scopes |
-| Website and bot | `Authorization: Bearer <INTERNAL_KEY>` with `X-Workspace-Id` and `X-Source` (`web` or `telegram`) | `/v1` and `/internal`, for that workspace |
+| Website | `Authorization: Bearer <INTERNAL_KEY>` with the person's session in `X-Session` | `/v1`, for that person's workspace |
+| Bot | `Authorization: Bearer <INTERNAL_KEY>` with `X-Workspace-Id` and `X-Source: telegram` | `/v1` and `/internal`, for that workspace |
 | Admin | `Authorization: Bearer <ADMIN_KEY>`. Admin accounts with passkeys come with the admin panel | `/admin` |
 
 **Key rules**
@@ -31,17 +32,22 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 | `GET /jobs/{id}/audio` | Download or replay, for 90 days | 0 |
 | `GET /voices`, `GET /voices/{id}` | Library and own voices, with search and filters | 0 |
 | `POST /voices/clone` | Create a voice from a recording, with consent | 0 |
-| `PATCH /voices/{id}`, `DELETE /voices/{id}` | Rename, delete | 0 |
+| `PATCH /voices/{id}`, `DELETE /voices/{id}` | Rename or recolour, delete | 0 |
+| `GET /voices/{id}/sample` | Hear a voice. For your own, the latest thing you made with it | 0 |
+| `PUT` or `DELETE /voices/{id}/favourite` | Mark a voice, or remove the mark | 0 |
+| `POST /transcriptions` | Turn a recording of up to 15 minutes into text | 1 per second |
+| `DELETE /jobs/{id}`, `POST /jobs/{id}/restore` | Remove work, and undo that for a day | 0 |
 | `GET /usage`, `GET /me` | Daily use, plan and credits left | 0 |
 
 `POST /speech/jobs` and `/jobs/{id}/audio` need file storage to be set up, as it is on the live service.
 
-**Later:** transcription and captions (phase 2), pronunciations and accents (phase 2), webhooks (phase 5).
+**Later:** captions, pronunciations and accents, webhooks (phase 5).
 
-Batch transcription costs us 30 Cartesia credits a minute, so 60 leaves a margin. Whether cloning and localizing use Cartesia credits isn't stated in the docs; phase 1 measures it before these stay at 0.
+Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a margin. Whether cloning and localizing use Cartesia credits isn't stated in the docs; phase 1 measures it before these stay at 0.
 
 ### Internal and admin
 
+- `/internal/sign-in`: the ways to sign in, and `/google` to finish one. `/internal/session`: who is signed in, and signing out.
 - `/internal/workspaces`: create a workspace. Under `/{id}`: `/redeem` an access code, and create, list and revoke `/keys`. Checkout and Telegram links come later.
 - `/admin/access-codes`: create, list and revoke. This is how you give someone access without a payment. A code can last up to 366 days, and brings new credits every 30.
 - Later: `/admin/customers`, `/admin/plans`, `/admin/provider`, `/admin/reports`, `/admin/audit`.
@@ -78,7 +84,7 @@ Every error has the same shape and says what to do next.
 | Status | Codes |
 |---|---|
 | 400 | `invalid_request`, `text_too_long`, `unsupported_audio` |
-| 401 | `invalid_key`, `key_expired` |
+| 401 | `invalid_key`, `key_expired`, `signed_out` |
 | 402 | `no_active_plan`, `not_enough_credits` |
 | 403 | `missing_scope`, `plan_upgrade_required`, `consent_required`, `workspace_suspended` |
 | 404 | `not_found` (also for things in another workspace) |

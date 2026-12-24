@@ -1,0 +1,81 @@
+import "server-only";
+import { cookies, headers } from "next/headers";
+import { cache } from "react";
+
+/** Everything here runs on our server. The browser never sees the internal key or the API's address. */
+const address = process.env.API_URL ?? "127.0.0.1:4000";
+const API = address.includes("://") ? address : `http://${address}`; // Render gives only host:port.
+const KEY =
+  process.env.INTERNAL_KEY ?? (process.env.NODE_ENV === "production" ? "" : "dev-internal");
+const production = process.env.NODE_ENV === "production";
+
+// The __Host- prefix makes browsers refuse a copy set by any other site, or sent without HTTPS.
+export const SESSION = production ? "__Host-vocabbia" : "vocabbia";
+export const FLOW = production ? "__Host-vocabbia-signin" : "vocabbia-signin";
+export const cookie = { httpOnly: true, secure: production, sameSite: "lax", path: "/" } as const;
+
+export const site = () =>
+  process.env.SITE_URL ?? process.env.RENDER_EXTERNAL_URL ?? "http://localhost:3000";
+
+export async function backend(path: string, init: RequestInit & { session?: string } = {}) {
+  const { session, ...rest } = init;
+  const sent = new Headers(init.headers);
+  sent.set("Authorization", `Bearer ${KEY}`);
+  sent.set("X-Source", "web");
+  if (session) sent.set("X-Session", session);
+  if (typeof init.body === "string") sent.set("Content-Type", "application/json");
+  // Kept in the consent record of a cloned voice.
+  const from = (await headers()).get("cf-connecting-ip");
+  if (from) sent.set("CF-Connecting-IP", from);
+  return fetch(API + path, { ...rest, headers: sent, cache: "no-store" });
+}
+
+export const sessionToken = async () => (await cookies()).get(SESSION)?.value;
+
+export interface Person {
+  name: string;
+  email: string;
+  workspace_id: string;
+}
+
+/** Who is signed in, asked once per page. */
+export const person = cache(async (): Promise<Person | null> => {
+  const session = await sessionToken();
+  if (!session) return null;
+  const answer = await backend("/internal/session", { session });
+  if (answer.status === 401) return null;
+  if (!answer.ok) throw new Error(`The API answered ${answer.status}`);
+  return answer.json();
+});
+
+export interface WaysIn {
+  google_client_id?: string;
+  anyone: boolean;
+}
+export async function waysIn(): Promise<WaysIn> {
+  const answer = await backend("/internal/sign-in");
+  if (!answer.ok) throw new Error(`The API answered ${answer.status}`);
+  return answer.json();
+}
+
+export async function keepSession(answer: Response) {
+  const { token, expires_at } = (await answer.json()) as { token: string; expires_at: string };
+  (await cookies()).set(SESSION, token, { ...cookie, expires: new Date(expires_at) });
+}
+
+/** Only our own pages may change anything. Other sites can make a browser send its cookies here. */
+export function fromUs(request: Request) {
+  const from = request.headers.get("sec-fetch-site");
+  if (from) return from === "same-origin";
+  const origin = request.headers.get("origin");
+  return origin === new URL(site()).origin;
+}
+
+export const refuse = () =>
+  Response.json(
+    { error: { code: "invalid_request", message: "This request did not come from Vocabbia." } },
+    { status: 403 },
+  );
+
+export const go = (path: string) =>
+  new Response(null, { status: 303, headers: { Location: new URL(path, site()).href } });

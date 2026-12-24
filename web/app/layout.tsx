@@ -11,7 +11,7 @@ const anek = Anek_Devanagari({
 const modak = Modak({ weight: "400", subsets: ["latin"], variable: "--font-modak" });
 
 export const metadata: Metadata = {
-  title: "Vocabbia",
+  title: { default: "Vocabbia", template: "%s · Vocabbia" },
   description: "Type anything. Hear it in your voice.",
   robots: { index: false }, // Until launch.
 };
