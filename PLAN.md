@@ -101,7 +101,7 @@ Each phase ends with something you can use, and the next one starts only when it
 | 5. Developer API | Docs site, key page, webhooks, usage charts                                  | An outside developer makes speech using only the docs                              |
 | 6. Launch        | Admin panel, monitoring, load test, legal pages, then the "later" list       | 50 people at once queue fairly and nobody is double-charged                        |
 
-**Status, 24 December 2026:** phase 0 is built and passes its checks locally. Its last step, deploying to Render, needs the repository on GitHub and a Render account.
+**Status, 24 December 2026:** phase 0 is built, on GitHub, and passes every check there, including the Docker images. Its last step is deploying to Render, which needs a Render account.
 
 ## What I need from you
 
