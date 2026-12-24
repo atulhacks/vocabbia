@@ -60,6 +60,12 @@ const SHAPES = {
       d="M12 20.5S3.5 15.6 3.5 9.3A4.7 4.7 0 0 1 12 6.6a4.7 4.7 0 0 1 8.5 2.7c0 6.3-8.5 11.2-8.5 11.2z"
     />
   ),
+  send: (
+    <path
+      d="M3.5 11 20 3.6a.6.6 0 0 1 .8.8L13.4 21a.7.7 0 0 1-1.3-.1l-1.8-6.4-6.6-2.2a.7.7 0 0 1-.2-1.3z"
+      fill="currentColor"
+    />
+  ),
   close: <path {...line} strokeWidth="2.6" d="M6 6l12 12M18 6 6 18" />,
   check: <path {...line} strokeWidth="3" d="m5 12.5 4.5 4.5L19 7.5" />,
   warn: <path {...line} strokeWidth="2.4" d="M12 4 3 19.5h18zM12 10v4M12 17v.01" />,

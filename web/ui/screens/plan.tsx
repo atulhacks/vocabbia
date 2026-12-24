@@ -4,7 +4,7 @@ import { number } from "@/lib/languages";
 import { Tower } from "../parts";
 import { WithPlan } from "../studio";
 
-export function Plan({ email }: { email: string }) {
+export function Plan({ name }: { name: string }) {
   const { data: me } = useMe();
   const plan = me?.plan;
   return (
@@ -40,7 +40,7 @@ export function Plan({ email }: { email: string }) {
       </WithPlan>
       <form action="/sign-out" method="post" className="page pt-0!">
         <div className="row border-line border-t-2 pt-6">
-          <p className="mr-auto">Signed in as {email}</p>
+          <p className="mr-auto">Signed in as {name}</p>
           <button type="submit" className="btn ghost small">
             Sign out
           </button>

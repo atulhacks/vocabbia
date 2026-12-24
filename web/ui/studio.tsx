@@ -46,9 +46,9 @@ const SCREENS: { path: string; name: string; icon: IconName; late?: boolean }[] 
   { path: "/plan", name: "Plan", icon: "plan", late: true },
 ];
 
-export function Studio({ email, children }: { email: string; children: ReactNode }) {
+export function Studio({ owner, children }: { owner: string; children: ReactNode }) {
   const [client] = useState(makeClient);
-  const place = `vocabbia:${email}`; // Two people can share one browser.
+  const place = `vocabbia:${owner}`; // Two people can share one browser.
   const [work, setWork] = useState<Work>({ draft: "", speed: 1, feeling: "" });
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<{ message: string; undo?: () => void }>();

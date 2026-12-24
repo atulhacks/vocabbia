@@ -6,5 +6,5 @@ import { Studio } from "@/ui/studio";
 export default async function Layout({ children }: { children: ReactNode }) {
   const who = await person();
   if (!who) redirect("/sign-in");
-  return <Studio email={who.email}>{children}</Studio>;
+  return <Studio owner={who.workspace_id}>{children}</Studio>;
 }

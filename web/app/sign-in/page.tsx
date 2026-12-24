@@ -8,14 +8,16 @@ export const metadata = { title: "Sign in" };
 const PROBLEMS: Record<string, string> = {
   again: "That sign-in didn’t finish. Please try again.",
   taken: "This email address already belongs to another account. Please contact support.",
-  setup: "Signing in isn’t switched on yet. Please come back soon.",
 };
 
 export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
   if (await person()) redirect("/speak");
   const ways = await waysIn();
   const { problem } = await searchParams;
-  const wrong = ways.google_client_id || ways.anyone ? PROBLEMS[String(problem)] : PROBLEMS.setup;
+  const open = ways.telegram_client_id || ways.google_client_id || ways.anyone;
+  const wrong = open
+    ? PROBLEMS[String(problem)]
+    : "Signing in isn’t switched on yet. Please come back soon.";
   return (
     <main className="clone min-h-svh">
       <div className="booth">
@@ -31,12 +33,20 @@ export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
             {wrong}
           </p>
         )}
-        {ways.google_client_id && (
-          // A full page load on purpose: it leaves for Google.
-          <a href="/sign-in/google" className="btn dark justify-self-start">
-            Continue with Google
-          </a>
-        )}
+        <div className="row">
+          {/* Full page loads on purpose: these leave for another site. */}
+          {ways.telegram_client_id && (
+            <a href="/sign-in/telegram" className="btn main">
+              <Icon name="send" />
+              Continue with Telegram
+            </a>
+          )}
+          {ways.google_client_id && (
+            <a href="/sign-in/google" className="btn ghost">
+              Continue with Google
+            </a>
+          )}
+        </div>
         {ways.anyone && (
           <form action="/sign-in/anyone" method="post" className="grid max-w-[420px] gap-3">
             <label className="knob">
@@ -55,7 +65,8 @@ export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
           </form>
         )}
         <p className="hint">
-          We use your name and email address to keep your voices yours, and nothing else.
+          We only use your name, photo and account to keep your voices yours. We never see your
+          password or your chats.
         </p>
       </div>
     </main>

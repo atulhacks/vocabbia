@@ -72,10 +72,11 @@ projects:
                 sync: false
               - key: S3_SECRET_ACCESS_KEY
                 sync: false
-              - key: GOOGLE_CLIENT_ID
-                sync: false # "Continue with Google". From Google's console, typed in by hand.
-              - key: GOOGLE_CLIENT_SECRET
+              - key: TELEGRAM_CLIENT_ID
+                sync: false # "Continue with Telegram". From @BotFather, typed in by hand.
+              - key: TELEGRAM_CLIENT_SECRET
                 sync: false
+              # "Continue with Google" appears once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are added.
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
               - key: INTERNAL_KEY

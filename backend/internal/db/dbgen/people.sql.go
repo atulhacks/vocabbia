@@ -26,6 +26,22 @@ func (q *Queries) AddOwner(ctx context.Context, arg AddOwnerParams) error {
 	return err
 }
 
+const createPerson = `-- name: CreatePerson :one
+INSERT INTO users (name, image) VALUES ($1, $2) RETURNING id
+`
+
+type CreatePersonParams struct {
+	Name  string
+	Image *string
+}
+
+func (q *Queries) CreatePerson(ctx context.Context, arg CreatePersonParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createPerson, arg.Name, arg.Image)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const createSession = `-- name: CreateSession :exec
 INSERT INTO sessions (token_hash, user_id, expires_at) VALUES ($1, $2, $3)
 `
@@ -59,7 +75,7 @@ SELECT u.name, u.email, u.image, m.workspace_id
 
 type FindSessionRow struct {
 	Name        string
-	Email       string
+	Email       *string
 	Image       *string
 	WorkspaceID uuid.UUID
 }
@@ -85,9 +101,53 @@ func (q *Queries) ForgetOldSessions(ctx context.Context) error {
 	return err
 }
 
+const getTelegramAccount = `-- name: GetTelegramAccount :one
+SELECT workspace_id, user_id FROM telegram_accounts WHERE telegram_user_id = $1
+`
+
+type GetTelegramAccountRow struct {
+	WorkspaceID uuid.UUID
+	UserID      *uuid.UUID
+}
+
+func (q *Queries) GetTelegramAccount(ctx context.Context, telegramUserID int64) (GetTelegramAccountRow, error) {
+	row := q.db.QueryRow(ctx, getTelegramAccount, telegramUserID)
+	var i GetTelegramAccountRow
+	err := row.Scan(&i.WorkspaceID, &i.UserID)
+	return i, err
+}
+
+const lockTelegramPerson = `-- name: LockTelegramPerson :exec
+SELECT pg_advisory_xact_lock(8262544, hashint8($1::bigint))
+`
+
+// Signing in twice at once must not make two accounts.
+func (q *Queries) LockTelegramPerson(ctx context.Context, telegramID int64) error {
+	_, err := q.db.Exec(ctx, lockTelegramPerson, telegramID)
+	return err
+}
+
+const saveTelegramAccount = `-- name: SaveTelegramAccount :exec
+INSERT INTO telegram_accounts (telegram_user_id, workspace_id, user_id, chat_id)
+VALUES ($1, $2, $3::uuid, $1)
+ON CONFLICT (telegram_user_id) DO UPDATE SET user_id = excluded.user_id
+`
+
+type SaveTelegramAccountParams struct {
+	TelegramID  int64
+	WorkspaceID uuid.UUID
+	UserID      uuid.UUID
+}
+
+// A private chat with the bot has the same id as the person.
+func (q *Queries) SaveTelegramAccount(ctx context.Context, arg SaveTelegramAccountParams) error {
+	_, err := q.db.Exec(ctx, saveTelegramAccount, arg.TelegramID, arg.WorkspaceID, arg.UserID)
+	return err
+}
+
 const saveUser = `-- name: SaveUser :one
 INSERT INTO users (name, email, email_verified, image, google_id)
-VALUES ($1, $2, true, $3, $4::text)
+VALUES ($1, $2::text, true, $3, $4::text)
 ON CONFLICT (lower(email)) DO UPDATE
    SET google_id = excluded.google_id, image = excluded.image, email_verified = true, updated_at = now()
  WHERE users.google_id IS NULL OR users.google_id = excluded.google_id
@@ -135,4 +195,19 @@ func (q *Queries) UpdateGoogleUser(ctx context.Context, arg UpdateGoogleUserPara
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const updatePerson = `-- name: UpdatePerson :exec
+UPDATE users SET name = $2, image = $3, updated_at = now() WHERE id = $1
+`
+
+type UpdatePersonParams struct {
+	ID    uuid.UUID
+	Name  string
+	Image *string
+}
+
+func (q *Queries) UpdatePerson(ctx context.Context, arg UpdatePersonParams) error {
+	_, err := q.db.Exec(ctx, updatePerson, arg.ID, arg.Name, arg.Image)
+	return err
 }

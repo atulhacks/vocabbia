@@ -99,7 +99,7 @@ Step 3 of 3: Give it a name.
 |---|---|
 | Stars | A 30-day Stars subscription. We check the plan and selling guard before accepting, then unlock on the payment message |
 | Access code | Typed once; only its hash is stored, and the bot deletes the message where Telegram allows |
-| Website account | The website shows a link valid for 10 minutes. Nobody pastes an API key into a chat |
+| Website account | Someone who signed in to the website with Telegram is already linked: the bot opens with their voices and credits. Anyone else gets a link on the website, valid for 10 minutes |
 
 - Telegram caps a subscription at 10,000 Stars per period. Our Stars prices are set in phase 4 from real payout rates.
 - One workspace has one live plan. Someone who already pays on the website isn't offered Stars.

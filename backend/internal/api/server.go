@@ -14,15 +14,15 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/atulhacks/vocabbia/backend/internal/core"
-	"github.com/atulhacks/vocabbia/backend/internal/google"
+	"github.com/atulhacks/vocabbia/backend/internal/signin"
 )
 
 // Secrets open the doors that are not for customers. An empty one keeps its door shut.
 type Secrets struct {
 	Internal string // the website and the bot
 	Admin    string // whoever runs Vocabbia
-	Google   google.Client
-	Anyone   bool // sign in as anyone, without Google: only on a developer's computer
+	SignIn   signin.Clients
+	Anyone   bool // sign in as anyone, with no password: only on a developer's computer
 }
 
 // Checks say whether each part we depend on is working.

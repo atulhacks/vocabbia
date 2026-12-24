@@ -255,7 +255,7 @@ type UsageDaily struct {
 type User struct {
 	ID            uuid.UUID
 	Name          string
-	Email         string
+	Email         *string
 	EmailVerified bool
 	Image         *string
 	Role          string

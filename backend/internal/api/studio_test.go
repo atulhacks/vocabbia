@@ -13,7 +13,7 @@ import (
 
 	"github.com/atulhacks/vocabbia/backend/internal/audio/audiotest"
 	"github.com/atulhacks/vocabbia/backend/internal/cartesia/cartesiatest"
-	"github.com/atulhacks/vocabbia/backend/internal/google"
+	"github.com/atulhacks/vocabbia/backend/internal/signin"
 )
 
 func (w *world) signIn(email string) (session string) {
@@ -99,7 +99,7 @@ func TestSigningInWithGoogle(t *testing.T) {
 	}))
 	t.Cleanup(pretend.Close)
 	server := httptest.NewServer(New(slog.New(slog.DiscardHandler), healthy(), w.rules, Secrets{
-		Internal: "internal", Google: google.Client{ID: "us", Secret: "shh", URL: pretend.URL},
+		Internal: "internal", SignIn: signin.Clients{Google: signin.Client{ID: "us", Secret: "shh", URL: pretend.URL}},
 	}))
 	t.Cleanup(server.Close)
 	w.url = server.URL
@@ -141,6 +141,93 @@ func TestSigningInWithGoogle(t *testing.T) {
 	w.want(enter("good", map[string]any{"aud": "another app"}), 500, "internal_error")
 	w.want(enter("good", map[string]any{"exp": 1}), 500, "internal_error")
 	w.want(enter("good", map[string]any{"iss": "https://evil.example"}), 500, "internal_error")
+}
+
+func TestSigningInWithTelegram(t *testing.T) {
+	w := newWorld(t)
+	claims := map[string]any{}
+	pretend := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		id, secret, _ := r.BasicAuth() // Telegram wants our secret here, and never in the form.
+		if id != "777" || secret != "shh" || r.FormValue("client_secret") != "" || r.FormValue("code") != "good" || r.FormValue("code_verifier") == "" {
+			rw.WriteHeader(http.StatusBadRequest)
+			_, _ = rw.Write([]byte(`{"error":"invalid_grant"}`))
+			return
+		}
+		raw, _ := json.Marshal(claims)
+		_ = json.NewEncoder(rw).Encode(map[string]string{"id_token": "e30." + base64.RawURLEncoding.EncodeToString(raw) + ".sig"})
+	}))
+	t.Cleanup(pretend.Close)
+	server := httptest.NewServer(New(slog.New(slog.DiscardHandler), healthy(), w.rules, Secrets{
+		Internal: "internal", Admin: "admin", SignIn: signin.Clients{Telegram: signin.Client{ID: "777", Secret: "shh", URL: pretend.URL}},
+	}))
+	t.Cleanup(server.Close)
+	w.url = server.URL
+
+	post := func(code string) reply {
+		return w.send("POST", "/internal/sign-in/telegram", "internal", map[string]any{
+			"code": code, "redirect_uri": "https://x/back", "verifier": strings.Repeat("v", 43),
+		})
+	}
+	enter := func(code string, id int64, change map[string]any) reply {
+		claims = map[string]any{
+			"iss": "https://oauth.telegram.org", "aud": "777", "exp": time.Now().Add(time.Hour).Unix(), "sub": "1", "id": id, "name": "Ravi",
+		}
+		for k, v := range change {
+			claims[k] = v
+		}
+		return post(code)
+	}
+	const ravi = 7_000_000_001 // Newer Telegram ids do not fit in 32 bits.
+	var in SignedIn
+	w.get(enter("good", ravi, nil), 200, &in)
+	first := w.who(in.Token)
+	if first.Name != "Ravi" || first.Email != "" || first.WorkspaceID == "" {
+		t.Errorf("who: %+v", first)
+	}
+	w.get(enter("good", ravi, map[string]any{"name": "Ravi K"}), 200, &in)
+	if again := w.who(in.Token); again.WorkspaceID != first.WorkspaceID || again.Name != "Ravi K" {
+		t.Errorf("signing in again: %+v, first %+v", again, first)
+	}
+	w.get(enter("good", ravi+1, nil), 200, &in)
+	if w.who(in.Token).WorkspaceID == first.WorkspaceID {
+		t.Error("two people share a workspace")
+	}
+
+	// Someone who used the bot first finds the same workspace on the website.
+	fromBot := w.workspace()
+	id, err := parseID("ws", fromBot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.pool.Exec(t.Context(), "INSERT INTO telegram_accounts (telegram_user_id, workspace_id, chat_id) VALUES (55, $1, 55)", id); err != nil {
+		t.Fatal(err)
+	}
+	w.want(enter("bad", 55, nil), 401, "signed_out") // From here on, Telegram says it is person 55.
+	var group sync.WaitGroup
+	for range 6 { // All at once must still be one person.
+		group.Go(func() {
+			if r := post("good"); r.status != 200 {
+				t.Errorf("at once: %d %s", r.status, r.body)
+			}
+		})
+	}
+	group.Wait()
+	w.get(enter("good", 55, nil), 200, &in)
+	if got := w.who(in.Token).WorkspaceID; got != fromBot {
+		t.Errorf("workspace %s, the bot made %s", got, fromBot)
+	}
+	var people int
+	if err := w.pool.QueryRow(t.Context(), "SELECT count(*) FROM users").Scan(&people); err != nil || people != 3 {
+		t.Errorf("%d people, want 3 (%v)", people, err)
+	}
+
+	w.want(enter("bad", ravi, nil), 401, "signed_out")
+	w.want(enter("good", 0, nil), 500, "internal_error")
+	w.want(enter("good", ravi, map[string]any{"aud": "another bot"}), 500, "internal_error")
+	w.want(enter("good", ravi, map[string]any{"iss": "https://accounts.google.com"}), 500, "internal_error")
+	w.want(enter("good", ravi, map[string]any{"exp": 1}), 500, "internal_error")
+	off := w.send("POST", "/internal/sign-in/google", "internal", map[string]any{"code": "x", "redirect_uri": "x", "verifier": strings.Repeat("v", 43)})
+	w.want(off, 503, "not_available_yet")
 }
 
 func TestSamplesAndFavourites(t *testing.T) {

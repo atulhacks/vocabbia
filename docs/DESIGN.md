@@ -99,7 +99,7 @@ Both fonts cover Devanagari and Latin, so Hindi looks as considered as English. 
 | Screen | Contents, in order | Empty state |
 |---|---|---|
 | Home (public) | Bia speaking, six voices to try, how it works, languages, three ways to use it, plans, questions | |
-| Sign in | Google; email link later | |
+| Sign in | Telegram; Google when switched on; email link later | |
 | Choose a plan | Three towers, "I have an access code" | |
 | Speak | Script, starters, feeling, speed, cost and button; Bia and the voice picker; player | A sample line, ready to play |
 | Voices | Search, language, yours, favourites, cards that play | "Clone your first voice" |

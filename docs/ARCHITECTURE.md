@@ -28,7 +28,7 @@ Versions checked on 24 December 2026.
 | API | Go's own router with Huma 2 | One Go type validates a request and writes the API docs |
 | Database | Postgres 18, pgx, sqlc, goose | We write SQL, and sqlc turns it into checked Go code |
 | Queue | River, inside Postgres | A job and its credits are saved in one step, so neither exists without the other |
-| Sign-in | Our own, in the API: Google now, email link once there is a domain to send from | Sessions stay in our database, and every client uses the same rules |
+| Sign-in | Our own, in the API: Telegram first, Google ready to switch on, email link once there is a domain to send from | Sessions stay in our database, and signing in with Telegram links the website to the bot |
 | Bot | go-telegram/bot | Current with Telegram's API, no other dependencies |
 | Payments | Razorpay Go SDK, Telegram Stars | As decided |
 | Website | TypeScript, Next.js 16.5, React 19.3, Tailwind 4.3 | Standalone output runs in any container |

@@ -22,7 +22,7 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/config"
 	"github.com/atulhacks/vocabbia/backend/internal/core"
 	"github.com/atulhacks/vocabbia/backend/internal/db"
-	"github.com/atulhacks/vocabbia/backend/internal/google"
+	"github.com/atulhacks/vocabbia/backend/internal/signin"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
 	"github.com/atulhacks/vocabbia/backend/internal/web"
 	"github.com/atulhacks/vocabbia/backend/internal/worker"
@@ -87,7 +87,7 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 		Port        int    `env:"PORT" envDefault:"4000"`
 		InternalKey string `env:"INTERNAL_KEY"`
 		AdminKey    string `env:"ADMIN_KEY"`
-		Google      google.Client
+		SignIn      signin.Clients
 		Anyone      bool `env:"DEV_SIGN_IN"` // Never set this on a real server.
 	}]()
 	if err != nil {
@@ -102,7 +102,7 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 	return web.Serve(ctx, log, settings.Port, api.New(log, api.Checks{
 		Database: pool.Ping,
 		Worker:   func(ctx context.Context) (bool, error) { return worker.Alive(ctx, pool) },
-	}, rules, api.Secrets{Internal: settings.InternalKey, Admin: settings.AdminKey, Google: settings.Google, Anyone: settings.Anyone}))
+	}, rules, api.Secrets{Internal: settings.InternalKey, Admin: settings.AdminKey, SignIn: settings.SignIn, Anyone: settings.Anyone}))
 }
 
 func runWorker(ctx context.Context, log *slog.Logger) error {

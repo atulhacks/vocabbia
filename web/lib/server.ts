@@ -34,7 +34,7 @@ export const sessionToken = async () => (await cookies()).get(SESSION)?.value;
 
 export interface Person {
   name: string;
-  email: string;
+  email?: string; // Telegram does not share one.
   workspace_id: string;
 }
 
@@ -49,6 +49,7 @@ export const person = cache(async (): Promise<Person | null> => {
 });
 
 export interface WaysIn {
+  telegram_client_id?: string;
   google_client_id?: string;
   anyone: boolean;
 }
