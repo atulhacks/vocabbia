@@ -64,6 +64,14 @@ projects:
                   property: connectionString
               - key: CARTESIA_API_KEY
                 sync: false # Typed in by hand in the dashboard, never kept here.
+              - key: S3_ENDPOINT
+                sync: false # Where audio files are kept. Also typed in by hand.
+              - key: S3_BUCKET
+                sync: false
+              - key: S3_ACCESS_KEY_ID
+                sync: false
+              - key: S3_SECRET_ACCESS_KEY
+                sync: false
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
               - key: INTERNAL_KEY
@@ -94,10 +102,30 @@ projects:
                   name: vocabbia-db
                   property: connectionString
               - key: CARTESIA_API_KEY
-                fromService: # Copied from the API, so the key is typed in once.
+                fromService: # Copied from the API, like the storage settings below, so each is typed in once.
                   type: web
                   name: vocabbia-api
                   envVarKey: CARTESIA_API_KEY
+              - key: S3_ENDPOINT
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: S3_ENDPOINT
+              - key: S3_BUCKET
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: S3_BUCKET
+              - key: S3_ACCESS_KEY_ID
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: S3_ACCESS_KEY_ID
+              - key: S3_SECRET_ACCESS_KEY
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: S3_SECRET_ACCESS_KEY
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
 
