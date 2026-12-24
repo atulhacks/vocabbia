@@ -94,7 +94,10 @@ projects:
                   name: vocabbia-db
                   property: connectionString
               - key: CARTESIA_API_KEY
-                sync: false # Typed in by hand in the dashboard, never kept here.
+                fromService: # Copied from the API, so the key is typed in once.
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: CARTESIA_API_KEY
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
 
