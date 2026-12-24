@@ -45,7 +45,7 @@ func Run(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) error {
 	river.AddWorker(workers, &heartbeatWorker{queries: dbgen.New(pool)})
 
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Logger:  log,
+		Logger:  slog.New(warnings{log.Handler()}),
 		Workers: workers,
 		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}},
 		PeriodicJobs: []*river.PeriodicJob{
@@ -66,3 +66,17 @@ func Run(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool) error {
 	<-client.Stopped()
 	return nil
 }
+
+// warnings drops the queue's routine messages, which would otherwise fill the logs every few
+// seconds with nothing to act on.
+type warnings struct{ slog.Handler }
+
+func (w warnings) Enabled(ctx context.Context, level slog.Level) bool {
+	return level >= slog.LevelWarn && w.Handler.Enabled(ctx, level)
+}
+
+func (w warnings) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return warnings{w.Handler.WithAttrs(attrs)}
+}
+
+func (w warnings) WithGroup(name string) slog.Handler { return warnings{w.Handler.WithGroup(name)} }
