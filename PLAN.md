@@ -101,7 +101,7 @@ Each phase ends with something you can use, and the next one starts only when it
 | 5. Developer API | Docs site, key page, webhooks, usage charts                                  | An outside developer makes speech using only the docs                              |
 | 6. Launch        | Admin panel, monitoring, load test, legal pages, then the "later" list       | 50 people at once queue fairly and nobody is double-charged                        |
 
-**Status, 24 December 2026:** phase 0 is done. All four services run on Render in Singapore and report healthy. Next is phase 1.
+**Status, 24 December 2026:** phase 0 is live. Phase 1 is built and passes its tests against a pretend Cartesia. To finish it: add the Cartesia key, make real speech, compare its cost with ours, and set up file storage.
 
 ## What I need from you
 

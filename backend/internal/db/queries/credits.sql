@@ -1,6 +1,6 @@
 -- name: ReserveCredits :one
 -- Holds credits before any paid work. False means no active plan or too few credits.
-SELECT reserve_credits(@id::uuid, @workspace_id::uuid, @amount::bigint)::boolean;
+SELECT reserve_credits(@id::uuid, @workspace_id::uuid, @amount::bigint, @lasts::interval)::boolean;
 
 -- name: SettleCredits :one
 -- Finishes a hold. Zero used gives everything back. False means it was already finished.

@@ -22,9 +22,9 @@ linters:
     presets: [std-error-handling]
     paths: [internal/db/dbgen]
     rules:
-      - path: _test\.go
+      - path: (_test\.go|test/.*\.go)$
         linters: [gosec]
-      - path: cmd/dev/
+      - path: cmd/(dev|try)/
         linters: [gosec] # Runs only on a developer's computer, with a local password.
 formatters:
   enable: [gofmt, goimports]

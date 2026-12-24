@@ -1,0 +1,169 @@
+// Package cartesiatest is a pretend Cartesia, built from its published API reference.
+package cartesiatest
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/atulhacks/vocabbia/backend/internal/cartesia"
+)
+
+// Server records what it was asked and can be told to misbehave.
+type Server struct {
+	mutex    sync.Mutex
+	Spoken   []string // every transcript, in order
+	Cloned   int
+	Deleted  []string
+	Voices   []cartesia.Voice
+	fail     []int
+	cutOff   bool
+	delay    time.Duration
+	running  int
+	Busiest  int // the most requests at the same moment
+	language string
+}
+
+// New returns the pretend server and a client that talks to it.
+func New(t *testing.T) (*Server, *cartesia.Client) {
+	t.Helper()
+	s := &Server{Voices: []cartesia.Voice{
+		{ID: "lib-asha", Name: "Asha", Tagline: "Warm guide", Language: "hi", Gender: "feminine", Status: "active", Access: "public"},
+		{ID: "lib-dev", Name: "Dev", Description: "Deep and calm", Language: "en", Gender: "masculine", Status: "active", Access: "public"},
+		{ID: "lib-old", Name: "Old", Language: "en", Status: "archived", Access: "public"},
+	}}
+	server := httptest.NewServer(http.HandlerFunc(s.serve))
+	t.Cleanup(server.Close)
+	return s, cartesia.New("test-key", server.URL)
+}
+
+// FailNext answers the next requests with these statuses.
+func (s *Server) FailNext(statuses ...int) { s.set(func() { s.fail = statuses }) }
+
+// CutOff breaks the connection halfway through every speech.
+func (s *Server) CutOff(on bool) { s.set(func() { s.cutOff = on }) }
+
+// Slow makes every speech take this long.
+func (s *Server) Slow(d time.Duration) { s.set(func() { s.delay = d }) }
+
+// Said returns every transcript so far.
+func (s *Server) Said() (all []string) {
+	s.set(func() { all = append(all, s.Spoken...) })
+	return all
+}
+
+// LastLanguage is the language of the latest speech.
+func (s *Server) LastLanguage() (language string) {
+	s.set(func() { language = s.language })
+	return language
+}
+
+func (s *Server) set(change func()) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	change()
+}
+
+func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
+	if r.Header.Get("Authorization") != "Bearer test-key" || r.Header.Get("Cartesia-Version") == "" {
+		problem(w, http.StatusUnauthorized, "")
+		return
+	}
+	var status int
+	s.set(func() {
+		if len(s.fail) > 0 {
+			status, s.fail = s.fail[0], s.fail[1:]
+		}
+	})
+	if status != 0 {
+		problem(w, status, "")
+		return
+	}
+	switch {
+	case r.Method == http.MethodPost && r.URL.Path == "/tts/bytes":
+		s.speak(w, r)
+	case r.Method == http.MethodPost && r.URL.Path == "/voices/clone":
+		clip, _, err := r.FormFile("clip")
+		if err != nil || r.FormValue("name") == "" || r.FormValue("language") == "" || r.FormValue("access") != "private" {
+			problem(w, http.StatusBadRequest, "")
+			return
+		}
+		_ = clip.Close()
+		var id string
+		s.set(func() { s.Cloned++; id = fmt.Sprintf("clone-%d", s.Cloned) })
+		_ = json.NewEncoder(w).Encode(cartesia.Voice{ID: id, Name: r.FormValue("name"), IsOwner: true})
+	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/voices/"):
+		s.set(func() { s.Deleted = append(s.Deleted, strings.TrimPrefix(r.URL.Path, "/voices/")) })
+		w.WriteHeader(http.StatusNoContent)
+	case r.Method == http.MethodGet && r.URL.Path == "/voices":
+		s.list(w, r)
+	default:
+		problem(w, http.StatusNotFound, "")
+	}
+}
+
+func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Model      string            `json:"model_id"`
+		Transcript string            `json:"transcript"`
+		Voice      map[string]string `json:"voice"`
+		Language   string            `json:"language"`
+		Output     map[string]any    `json:"output_format"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Transcript == "" ||
+		request.Model == "" || request.Voice["id"] == "" || request.Output["container"] == nil {
+		problem(w, http.StatusBadRequest, "")
+		return
+	}
+	var cut bool
+	var delay time.Duration
+	s.set(func() {
+		s.Spoken = append(s.Spoken, request.Transcript)
+		s.language = request.Language
+		cut, delay = s.cutOff, s.delay
+		s.running++
+		s.Busiest = max(s.Busiest, s.running)
+	})
+	defer s.set(func() { s.running-- })
+
+	audio := Audio(request.Transcript)
+	_, _ = w.Write(audio[:len(audio)/2])
+	_ = http.NewResponseController(w).Flush()
+	if cut {
+		panic(http.ErrAbortHandler)
+	}
+	time.Sleep(delay)
+	_, _ = w.Write(audio[len(audio)/2:])
+}
+
+// Audio is what the server "says" for a transcript, so tests can check that every byte arrived.
+func Audio(text string) []byte { return []byte("[" + text + "]") }
+
+func (s *Server) list(w http.ResponseWriter, r *http.Request) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	// One voice a page, to prove that paging works.
+	at := 0
+	for i, voice := range s.Voices {
+		if voice.ID == r.URL.Query().Get("starting_after") {
+			at = i + 1
+		}
+	}
+	page := map[string]any{"data": s.Voices[at:min(at+1, len(s.Voices))], "has_more": at+1 < len(s.Voices)}
+	if at < len(s.Voices) {
+		page["next_page"] = s.Voices[at].ID
+	}
+	_ = json.NewEncoder(w).Encode(page)
+}
+
+func problem(w http.ResponseWriter, status int, code string) {
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"error_code": code, "title": "Pretend problem", "message": "secret script text", "request_id": "r1",
+	})
+}

@@ -28,12 +28,13 @@ type AccessCode struct {
 	CodeHint     string
 	PlanID       string
 	DurationDays int32
-	CreatedBy    uuid.UUID
+	CreatedBy    *uuid.UUID
 	RedeemedBy   *uuid.UUID
 	RedeemedAt   *time.Time
 	ExpiresAt    *time.Time
 	RevokedAt    *time.Time
 	CreatedAt    time.Time
+	Note         string
 }
 
 type ApiKey struct {
@@ -195,6 +196,19 @@ type ProviderUsageDaily struct {
 	BilledCredits   int64
 }
 
+type RequestCount struct {
+	WorkspaceID uuid.UUID
+	Minute      time.Time
+	Requests    int32
+}
+
+type SpeechSlot struct {
+	Holder      uuid.UUID
+	WorkspaceID uuid.UUID
+	Lane        string
+	ExpiresAt   time.Time
+}
+
 type Subscription struct {
 	ID                     uuid.UUID
 	WorkspaceID            uuid.UUID
@@ -207,6 +221,7 @@ type Subscription struct {
 	CancelAtPeriodEnd      bool
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
+	AccessUntil            *time.Time
 }
 
 type TelegramAccount struct {
@@ -254,6 +269,7 @@ type Voice struct {
 	Status          string
 	CreatedAt       time.Time
 	DeletedAt       *time.Time
+	Gender          string
 }
 
 type VoiceConsent struct {

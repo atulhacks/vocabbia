@@ -1,0 +1,81 @@
+package api
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/subtle"
+	"strings"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/google/uuid"
+
+	"github.com/atulhacks/vocabbia/backend/internal/core"
+)
+
+type callerKey struct{}
+
+func caller(ctx context.Context) *core.Caller {
+	c, _ := ctx.Value(callerKey{}).(*core.Caller)
+	return c
+}
+
+func bearer(hc huma.Context) string {
+	kind, token, _ := strings.Cut(hc.Header("Authorization"), " ")
+	if !strings.EqualFold(kind, "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(token)
+}
+
+// same compares in constant time, and never matches an empty secret.
+func same(got, secret string) bool {
+	a, b := sha256.Sum256([]byte(got)), sha256.Sum256([]byte(secret))
+	return secret != "" && subtle.ConstantTimeCompare(a[:], b[:]) == 1
+}
+
+// asCustomer lets in an API key, or the website and bot on behalf of a workspace.
+func asCustomer(rules *core.Core, secrets Secrets) func(huma.Context, func(huma.Context)) {
+	return func(hc huma.Context, next func(huma.Context)) {
+		who, err := identify(hc, rules, secrets)
+		if err == nil {
+			err = rules.Allow(hc.Context(), who, scope(hc.Operation()))
+		}
+		if err != nil {
+			deny(hc, err)
+			return
+		}
+		next(huma.WithValue(hc, callerKey{}, who))
+	}
+}
+
+func identify(hc huma.Context, rules *core.Core, secrets Secrets) (*core.Caller, error) {
+	token := bearer(hc)
+	if !same(token, secrets.Internal) {
+		return rules.EnterWithKey(hc.Context(), token)
+	}
+	workspace, err := uuid.Parse(strings.TrimPrefix(hc.Header("X-Workspace-Id"), "ws_"))
+	source := hc.Header("X-Source")
+	if err != nil || source != "web" && source != "telegram" {
+		return nil, &core.Error{Code: core.InvalidRequest, Message: "X-Workspace-Id and X-Source are needed here."}
+	}
+	return rules.Enter(hc.Context(), workspace, source)
+}
+
+// needs marks which permission an operation asks for.
+func needs(permission string) map[string]any { return map[string]any{"scope": permission} }
+
+func scope(op *huma.Operation) string {
+	permission, _ := op.Metadata["scope"].(string)
+	return permission
+}
+
+// withSecret guards a door with one shared secret.
+func withSecret(secret string) func(huma.Context, func(huma.Context)) {
+	return func(hc huma.Context, next func(huma.Context)) {
+		if !same(bearer(hc), secret) {
+			deny(hc, &core.Error{Code: core.InvalidKey, Message: "This address is private."})
+			return
+		}
+		next(hc)
+	}
+}

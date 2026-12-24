@@ -13,7 +13,12 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
+
+	"github.com/atulhacks/vocabbia/backend/internal/core"
+	"github.com/atulhacks/vocabbia/backend/internal/dbtest"
 )
+
+func TestMain(m *testing.M) { dbtest.Main(m) }
 
 func healthy() Checks {
 	return Checks{
@@ -43,20 +48,20 @@ func errorBody(t *testing.T, answer *httptest.ResponseRecorder) ErrorDetails {
 func TestHealthIgnoresTheDatabase(t *testing.T) {
 	checks := healthy()
 	checks.Database = func(context.Context) error { return errors.New("down") }
-	if got := get(New(slog.New(slog.DiscardHandler), checks), "/healthz").Code; got != http.StatusOK {
+	if got := get(New(slog.New(slog.DiscardHandler), checks, nil, Secrets{}), "/healthz").Code; got != http.StatusOK {
 		t.Errorf("status %d: the host would restart us for no reason", got)
 	}
 }
 
 func TestReadyNamesThePartThatIsDown(t *testing.T) {
 	checks := healthy()
-	api := New(slog.New(slog.DiscardHandler), checks)
+	api := New(slog.New(slog.DiscardHandler), checks, nil, Secrets{})
 	if got := get(api, "/readyz"); got.Code != http.StatusOK {
 		t.Errorf("status %d: %s", got.Code, got.Body)
 	}
 	// A database that never answers must not hang the check.
 	checks.Database = func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
-	got := get(New(slog.New(slog.DiscardHandler), checks), "/readyz")
+	got := get(New(slog.New(slog.DiscardHandler), checks, nil, Secrets{}), "/readyz")
 	want := `{"status":"down","parts":{"database":"down","worker":"ok"}}`
 	if got.Code != http.StatusServiceUnavailable || strings.TrimSpace(got.Body.String()) != want {
 		t.Errorf("got %d %s", got.Code, got.Body)
@@ -75,9 +80,9 @@ func TestErrorsShareOneShapeAndNeverLeak(t *testing.T) {
 	}
 	huma.Post(api, "/say", func(ctx context.Context, in *input) (*struct{}, error) {
 		if in.Body.Text == "broken" {
-			return nil, errors.New("password=hunter2")
+			return nil, explain(ctx, errors.New("password=hunter2"))
 		}
-		return nil, Fail(ctx, NotEnoughCredits, "This needs 10 credits.", map[string]any{"needed": 10})
+		return nil, refuse(ctx, core.NotEnoughCredits, "This needs 10 credits.", map[string]any{"needed": 10})
 	})
 	mux.HandleFunc("/panic", func(http.ResponseWriter, *http.Request) { panic("hunter2") })
 	handler := observe(log, mux)
@@ -85,19 +90,19 @@ func TestErrorsShareOneShapeAndNeverLeak(t *testing.T) {
 	for _, test := range []struct {
 		name, body string
 		status     int
-		code       Code
+		want       code
 	}{
-		{"our own error", `{"text":"hello"}`, 402, NotEnoughCredits},
-		{"a surprise", `{"text":"broken"}`, 500, Internal},
-		{"a field that breaks a rule", `{"text":"x"}`, 400, InvalidRequest},
-		{"a body that is not JSON", `{"text":`, 400, InvalidRequest},
+		{"our own error", `{"text":"hello"}`, 402, code(core.NotEnoughCredits)},
+		{"a surprise", `{"text":"broken"}`, 500, code(core.Internal)},
+		{"a field that breaks a rule", `{"text":"x"}`, 400, code(core.InvalidRequest)},
+		{"a body that is not JSON", `{"text":`, 400, code(core.InvalidRequest)},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			answer := httptest.NewRecorder()
 			request := httptest.NewRequest(http.MethodPost, "/say", strings.NewReader(test.body))
 			request.Header.Set("Content-Type", "application/json")
 			handler.ServeHTTP(answer, request)
-			if body := errorBody(t, answer); answer.Code != test.status || body.Code != test.code {
+			if body := errorBody(t, answer); answer.Code != test.status || body.Code != test.want {
 				t.Errorf("got %d %+v", answer.Code, body)
 			}
 			if strings.Contains(answer.Body.String(), "hunter2") {
@@ -107,7 +112,7 @@ func TestErrorsShareOneShapeAndNeverLeak(t *testing.T) {
 	}
 	t.Run("a panic", func(t *testing.T) {
 		answer := get(handler, "/panic")
-		if body := errorBody(t, answer); answer.Code != 500 || body.Code != Internal {
+		if body := errorBody(t, answer); answer.Code != 500 || body.Code != code(core.Internal) {
 			t.Errorf("got %d %+v", answer.Code, body)
 		}
 	})
@@ -117,14 +122,14 @@ func TestErrorsShareOneShapeAndNeverLeak(t *testing.T) {
 }
 
 func TestUnknownAddress(t *testing.T) {
-	answer := get(New(slog.New(slog.DiscardHandler), healthy()), "/nope")
-	if body := errorBody(t, answer); answer.Code != http.StatusNotFound || body.Code != NotFound {
+	answer := get(New(slog.New(slog.DiscardHandler), healthy(), nil, Secrets{}), "/nope")
+	if body := errorBody(t, answer); answer.Code != http.StatusNotFound || body.Code != code(core.NotFound) {
 		t.Errorf("got %d %+v", answer.Code, body)
 	}
 }
 
 func TestReferenceIsGenerated(t *testing.T) {
-	answer := get(New(slog.New(slog.DiscardHandler), healthy()), "/openapi.json")
+	answer := get(New(slog.New(slog.DiscardHandler), healthy(), nil, Secrets{}), "/openapi.json")
 	if answer.Code != http.StatusOK || !strings.Contains(answer.Body.String(), `"openapi":"3.1`) {
 		t.Errorf("got %d %.200s", answer.Code, answer.Body)
 	}

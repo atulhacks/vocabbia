@@ -23,6 +23,8 @@ import (
 
 const databaseURL = "postgres://vocabbia:vocabbia@127.0.0.1:54329/vocabbia?sslmode=disable"
 
+var audioFolder string
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	err := run(ctx)
@@ -39,6 +41,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	data := filepath.Join(root, ".data")
+	audioFolder = filepath.Join(data, "audio")
 	if err := godotenv.Load(filepath.Join(root, ".env")); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf(".env: %w", err)
 	}
@@ -103,7 +106,9 @@ func build(ctx context.Context, program string) error {
 func command(ctx context.Context, folder string, extra []string, name string, args ...string) *exec.Cmd {
 	c := exec.CommandContext(ctx, name, args...)
 	c.Dir = folder
-	c.Env = append(append(os.Environ(), "DATABASE_URL="+databaseURL, "LOG_FORMAT=text"), extra...)
+	// The keys are only for this computer. cmd/try knows them too.
+	c.Env = append(append(os.Environ(), "DATABASE_URL="+databaseURL, "LOG_FORMAT=text",
+		"INTERNAL_KEY=dev-internal", "ADMIN_KEY=dev-admin", "STORAGE_FOLDER="+audioFolder), extra...)
 	c.Stdout, c.Stderr = os.Stdout, os.Stderr
 	c.Cancel = func() error { return c.Process.Signal(syscall.SIGTERM) }
 	c.WaitDelay = 10 * time.Second

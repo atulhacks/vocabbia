@@ -50,7 +50,7 @@ func startPeriod(t *testing.T, pool *pgxpool.Pool, subscription uuid.UUID, ends 
 func reserve(t *testing.T, pool *pgxpool.Pool, id, workspace uuid.UUID, amount int64) bool {
 	t.Helper()
 	ok, err := dbgen.New(pool).ReserveCredits(t.Context(), dbgen.ReserveCreditsParams{
-		ID: id, WorkspaceID: workspace, Amount: amount,
+		ID: id, WorkspaceID: workspace, Amount: amount, Lasts: time.Hour,
 	})
 	if err != nil {
 		t.Error(err)

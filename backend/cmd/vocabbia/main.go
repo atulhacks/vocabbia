@@ -11,12 +11,18 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 	_ "time/tzdata"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/atulhacks/vocabbia/backend/internal/api"
 	"github.com/atulhacks/vocabbia/backend/internal/bot"
+	"github.com/atulhacks/vocabbia/backend/internal/cartesia"
 	"github.com/atulhacks/vocabbia/backend/internal/config"
+	"github.com/atulhacks/vocabbia/backend/internal/core"
 	"github.com/atulhacks/vocabbia/backend/internal/db"
+	"github.com/atulhacks/vocabbia/backend/internal/storage"
 	"github.com/atulhacks/vocabbia/backend/internal/web"
 	"github.com/atulhacks/vocabbia/backend/internal/worker"
 )
@@ -41,15 +47,51 @@ func main() {
 	}
 }
 
+// Rules are the settings that the API and the worker share.
+type Rules struct {
+	DatabaseURL string        `env:"DATABASE_URL,required,notEmpty"`
+	CartesiaKey string        `env:"CARTESIA_API_KEY"`
+	CartesiaURL string        `env:"CARTESIA_URL"` // Only tests change this.
+	Slots       int           `env:"SPEECH_SLOTS" envDefault:"5"`
+	Patience    time.Duration `env:"SPEECH_PATIENCE" envDefault:"10s"`
+	Storage     storage.Settings
+}
+
+func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core.Core, error) {
+	store, err := storage.New(r.Storage)
+	if err != nil {
+		return nil, nil, err
+	}
+	pool, err := db.Open(ctx, r.DatabaseURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	rules, err := core.New(log, pool, cartesia.New(r.CartesiaKey, r.CartesiaURL), store, core.Options{Slots: r.Slots, Patience: r.Patience})
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	if r.CartesiaKey == "" {
+		log.Warn("CARTESIA_API_KEY is not set, so speech is switched off")
+	}
+	if store == nil {
+		log.Warn("no file storage is set up, so long scripts and replays are switched off")
+	}
+	return pool, rules, nil
+}
+
 func runAPI(ctx context.Context, log *slog.Logger) error {
 	settings, err := config.Read[struct {
-		DatabaseURL string `env:"DATABASE_URL,required,notEmpty"`
+		Rules       Rules
 		Port        int    `env:"PORT" envDefault:"4000"`
+		InternalKey string `env:"INTERNAL_KEY"`
+		AdminKey    string `env:"ADMIN_KEY"`
 	}]()
 	if err != nil {
 		return err
 	}
-	pool, err := db.Open(ctx, settings.DatabaseURL)
+	// The pool must outlive ctx, so speech that is playing can still settle its credits.
+	pool, rules, err := settings.Rules.open(context.WithoutCancel(ctx), log)
 	if err != nil {
 		return err
 	}
@@ -57,18 +99,16 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 	return web.Serve(ctx, log, settings.Port, api.New(log, api.Checks{
 		Database: pool.Ping,
 		Worker:   func(ctx context.Context) (bool, error) { return worker.Alive(ctx, pool) },
-	}))
+	}, rules, api.Secrets{Internal: settings.InternalKey, Admin: settings.AdminKey}))
 }
 
 func runWorker(ctx context.Context, log *slog.Logger) error {
-	settings, err := config.Read[struct {
-		DatabaseURL string `env:"DATABASE_URL,required,notEmpty"`
-	}]()
+	settings, err := config.Read[struct{ Rules Rules }]()
 	if err != nil {
 		return err
 	}
 	// The pool must outlive ctx, so running jobs can still save their work while stopping.
-	pool, err := db.Open(context.WithoutCancel(ctx), settings.DatabaseURL)
+	pool, rules, err := settings.Rules.open(context.WithoutCancel(ctx), log)
 	if err != nil {
 		return err
 	}
@@ -76,7 +116,7 @@ func runWorker(ctx context.Context, log *slog.Logger) error {
 	if err := db.WaitUntilMigrated(ctx, log, pool); err != nil {
 		return err
 	}
-	return worker.Run(ctx, log, pool)
+	return worker.Run(ctx, log, pool, rules)
 }
 
 func runBot(ctx context.Context, log *slog.Logger) error {

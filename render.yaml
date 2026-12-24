@@ -62,6 +62,14 @@ projects:
                 fromDatabase:
                   name: vocabbia-db
                   property: connectionString
+              - key: CARTESIA_API_KEY
+                sync: false # Typed in by hand in the dashboard, never kept here.
+              - key: SPEECH_SLOTS
+                value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
+              - key: INTERNAL_KEY
+                generateValue: true # Lets the website and bot in.
+              - key: ADMIN_KEY
+                generateValue: true # Lets you make access codes.
 
           - type: worker
             name: vocabbia-worker
@@ -85,6 +93,10 @@ projects:
                 fromDatabase:
                   name: vocabbia-db
                   property: connectionString
+              - key: CARTESIA_API_KEY
+                sync: false # Typed in by hand in the dashboard, never kept here.
+              - key: SPEECH_SLOTS
+                value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
 
           - type: web
             name: vocabbia-bot

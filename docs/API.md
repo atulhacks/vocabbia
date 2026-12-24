@@ -7,42 +7,44 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 | Who | How | Can reach |
 |---|---|---|
 | Developer | `Authorization: Bearer voc_live_…` | `/v1`, limited by the key's scopes |
-| Website | Sign-in cookie | `/v1` and `/internal` |
-| Bot | Service secret plus the Telegram user ID | `/v1` and `/internal`, as that person |
-| Admin | Sign-in cookie, admin role, passkey | `/admin` |
+| Website and bot | `Authorization: Bearer <INTERNAL_KEY>` with `X-Workspace-Id` and `X-Source` (`web` or `telegram`) | `/v1` and `/internal`, for that workspace |
+| Admin | `Authorization: Bearer <ADMIN_KEY>`. Admin accounts with passkeys come with the admin panel | `/admin` |
 
 **Key rules**
 - Keys are 256-bit random values, stored as SHA-256 hashes and shown once.
-- Scopes: `speech:write`, `transcriptions:write`, `voices:read`, `voices:write`, `usage:read`.
+- Scopes: `speech:write`, `voices:read`, `voices:write`, `usage:read`. A new key gets the first two unless you ask for others.
 - A key can have an expiry date and a monthly credit cap.
 - Revoking takes effect on the next request.
-- Keys stop working when the plan ends and work again when it renews.
+- When the plan ends, a key can still read, but can't make anything until the plan renews.
+- The Starter plan has no API keys.
 
 ## Endpoints
 
+**Working now**
+
 | Method and path | Does | Credits |
 |---|---|---|
-| `POST /speech` | Speak up to the plan's text limit; streams audio | 1 per character |
-| `POST /speech/jobs` | Long script; returns a job | 1 per character |
+| `POST /speech` | Speak up to 5,000 characters; the audio streams while it is made | 1 per character |
+| `POST /speech/jobs` | Longer scripts, up to the plan's limit; returns a job | 1 per character |
 | `GET /jobs`, `GET /jobs/{id}` | History and progress | 0 |
 | `POST /jobs/{id}/cancel` | Stop a waiting job and return its credits | 0 |
-| `GET /jobs/{id}/audio`, `/captions` | Short-lived download link | 0 |
-| `POST /transcriptions` | Speech to text; returns a job | 60 per minute |
-| `GET /voices` | Library and own voices, with search and filters | 0 |
+| `GET /jobs/{id}/audio` | Download or replay, for 90 days | 0 |
+| `GET /voices`, `GET /voices/{id}` | Library and own voices, with search and filters | 0 |
 | `POST /voices/clone` | Create a voice from a recording, with consent | 0 |
-| `POST /voices/{id}/localize` | Same voice, another accent | 0 |
 | `PATCH /voices/{id}`, `DELETE /voices/{id}` | Rename, delete | 0 |
-| `GET`, `POST`, `PATCH`, `DELETE /pronunciations` | Dictionaries | 0 |
-| `GET /usage`, `GET /me` | Credits left, plan, daily use | 0 |
-| `POST`, `GET`, `DELETE /webhooks` | Tell your server when a job finishes | 0 |
+| `GET /usage`, `GET /me` | Daily use, plan and credits left | 0 |
+
+`POST /speech/jobs` and `/jobs/{id}/audio` need file storage to be set up.
+
+**Later:** transcription and captions (phase 2), pronunciations and accents (phase 2), webhooks (phase 5).
 
 Batch transcription costs us 30 Cartesia credits a minute, so 60 leaves a margin. Whether cloning and localizing use Cartesia credits isn't stated in the docs; phase 1 measures it before these stay at 0.
 
 ### Internal and admin
 
-- `/internal`: plan checkout, redeem an access code, create and revoke keys, create a Telegram link code.
-- `/admin/access-codes`: create, list and revoke. This is how you give someone access without a payment.
-- `/admin/customers`, `/admin/plans`, `/admin/provider`, `/admin/reports`, `/admin/audit`.
+- `/internal/workspaces`: create a workspace. Under `/{id}`: `/redeem` an access code, and create, list and revoke `/keys`. Checkout and Telegram links come later.
+- `/admin/access-codes`: create, list and revoke. This is how you give someone access without a payment. A code can last up to 366 days, and brings new credits every 30.
+- Later: `/admin/customers`, `/admin/plans`, `/admin/provider`, `/admin/reports`, `/admin/audit`.
 - `/webhooks/razorpay`: signature checked against the raw body, saved, answered, then processed.
 
 ## Example
@@ -78,18 +80,19 @@ Every error has the same shape and says what to do next.
 | 400 | `invalid_request`, `text_too_long`, `unsupported_audio` |
 | 401 | `invalid_key`, `key_expired` |
 | 402 | `no_active_plan`, `not_enough_credits` |
-| 403 | `missing_scope`, `consent_required`, `workspace_suspended` |
+| 403 | `missing_scope`, `plan_upgrade_required`, `consent_required`, `workspace_suspended` |
 | 404 | `not_found` (also for things in another workspace) |
-| 409 | `idempotency_conflict`, `voice_limit_reached` |
+| 409 | `idempotency_conflict`, `voice_limit_reached`, `already_subscribed`, `too_late` |
 | 429 | `rate_limited`, `too_many_at_once` |
-| 503 | `provider_unavailable`, `queue_full` |
+| 503 | `provider_unavailable`, `queue_full`, `not_available_yet` |
 
 ## Rules
 
+- **When speech is charged.** Credits are held first. You pay when the speech is made, even if you hang up while it plays. If we fail, it costs nothing, and the connection breaks so half a file never looks whole.
 - **Safe retries.** Send an `Idempotency-Key`. The same key and body returns the first result; a different body returns `409`.
 - **Pages.** Lists return `next_cursor`. No page numbers, so nothing is skipped when new items arrive.
 - **Limits.** Per minute and at the same time, set by the plan. `429` includes `Retry-After`.
-- **IDs.** Prefixed: `voice_`, `job_`, `key_`. Cartesia's IDs are never shown.
+- **IDs.** Prefixed: `voice_`, `job_`, `key_`, `ws_`. Cartesia's IDs are never shown.
 - **Webhooks.** Signed with HMAC-SHA256 and a timestamp, retried for 24 hours.
 - **Versions.** Breaking changes go to `/v2`. Additions don't break `/v1`.
 
@@ -105,5 +108,5 @@ Every error has the same shape and says what to do next.
 | Failures | Timeouts, one safe retry, circuit breaker, Cartesia errors turned into ours |
 | Voices | Every cloned voice is created `private` and recorded to its workspace. If saving fails, the Cartesia voice is deleted |
 | Library | Cartesia's public voices are copied into our database nightly, so browsing is instant |
-| Clone clips | 10 to 60 seconds. Accepted: flac, mp3, mpeg, mpga, oga, ogg, wav, webm |
+| Clone clips | 10 to 60 seconds. We accept WAV, MP3, FLAC and OGG, checked by content. The website turns browser recordings into WAV |
 | Transcription | `ink-whisper` for uploaded files; the newer `ink-2` isn't available for files yet |

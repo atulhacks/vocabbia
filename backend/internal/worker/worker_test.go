@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/atulhacks/vocabbia/backend/internal/cartesia/cartesiatest"
+	"github.com/atulhacks/vocabbia/backend/internal/core"
 	"github.com/atulhacks/vocabbia/backend/internal/dbtest"
 	"github.com/atulhacks/vocabbia/backend/internal/worker"
 )
@@ -18,10 +20,16 @@ func TestARunningWorkerLeavesAHeartbeat(t *testing.T) {
 		t.Fatalf("alive = %v, %v before any worker ran", alive, err)
 	}
 
+	_, provider := cartesiatest.New(t)
+	log := slog.New(slog.DiscardHandler)
+	rules, err := core.New(log, pool, provider, nil, core.Options{Slots: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	stopped := make(chan error, 1)
-	go func() { stopped <- worker.Run(ctx, slog.New(slog.DiscardHandler), pool) }()
+	go func() { stopped <- worker.Run(ctx, log, pool, rules) }()
 
 	deadline := time.Now().Add(15 * time.Second)
 	for {

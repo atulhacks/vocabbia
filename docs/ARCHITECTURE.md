@@ -52,7 +52,10 @@ backend/                 one Go program: vocabbia api | worker | bot | migrate
     worker/              queue jobs and scheduled jobs
     db/                  migrations, SQL queries and the Go code made from them
     config/, web/        settings, logging, running a web server
-    core/, cartesia/, billing/   added in the phase that needs them
+    core/                every rule: access, credits, speech, voices
+    cartesia/            the only code that calls Cartesia
+    audio/, storage/     checking recordings, keeping files
+    billing/             added in phase 3
 web/                     Next.js: marketing, studio, developer docs, admin
   ui/                    design tokens, components, Bia
 ```
@@ -74,13 +77,13 @@ A minute-by-minute check releases holds left behind by a crash.
 
 The Startup plan allows 5 speech requests at once. This is the tightest limit in the system.
 
-- Five slot rows in Postgres cover the API and the worker together. A limit inside the queue would miss live streams.
-- Three slots are kept for live requests and two for long jobs. Idle slots can be borrowed.
+- Slots are rows in Postgres, so the API and the worker count together. A limit inside the queue would miss live streams.
+- Long scripts use at most two of the five, so someone waiting at a screen always gets a turn. They give their slot back after every part.
 - Each slot has a time limit, so a crashed process can't keep one.
-- Each customer gets only their plan's share, and waiting turns alternate between customers.
-- Past a short wait, people see their place in line. Past the queue limit, the API answers `503` with `Retry-After`.
+- Each customer gets only their plan's share.
+- A live request waits up to 10 seconds for its turn, then the API answers `503` with `Retry-After`.
 - Paid Cartesia plans also queue up to 10 times the limit. We treat that as a safety net only.
-- The slot count is a setting, so moving to Scale (15 slots) needs no code change.
+- The slot count is a setting (`SPEECH_SLOTS`), so moving to Scale (15 slots) needs no code change.
 
 ## When things go wrong
 

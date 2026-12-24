@@ -2,63 +2,26 @@ package api
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"math"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humago"
+
+	"github.com/atulhacks/vocabbia/backend/internal/core"
 )
 
-// Code is one of the error codes explained in docs/API.md.
-type Code string
+// code lists every error code in the API reference, so the website's types know them too.
+type code string
 
-// Every code the API can return. statuses gives each one its HTTP status.
-const (
-	InvalidRequest      Code = "invalid_request"
-	TextTooLong         Code = "text_too_long"
-	UnsupportedAudio    Code = "unsupported_audio"
-	InvalidKey          Code = "invalid_key"
-	KeyExpired          Code = "key_expired"
-	NoActivePlan        Code = "no_active_plan"
-	NotEnoughCredits    Code = "not_enough_credits"
-	MissingScope        Code = "missing_scope"
-	ConsentRequired     Code = "consent_required"
-	WorkspaceSuspended  Code = "workspace_suspended"
-	NotFound            Code = "not_found"
-	IdempotencyConflict Code = "idempotency_conflict"
-	VoiceLimitReached   Code = "voice_limit_reached"
-	RateLimited         Code = "rate_limited"
-	TooManyAtOnce       Code = "too_many_at_once"
-	Internal            Code = "internal_error"
-	ProviderUnavailable Code = "provider_unavailable"
-	QueueFull           Code = "queue_full"
-)
-
-var statuses = map[Code]int{
-	InvalidRequest:      http.StatusBadRequest,
-	TextTooLong:         http.StatusBadRequest,
-	UnsupportedAudio:    http.StatusBadRequest,
-	InvalidKey:          http.StatusUnauthorized,
-	KeyExpired:          http.StatusUnauthorized,
-	NoActivePlan:        http.StatusPaymentRequired,
-	NotEnoughCredits:    http.StatusPaymentRequired,
-	MissingScope:        http.StatusForbidden,
-	ConsentRequired:     http.StatusForbidden,
-	WorkspaceSuspended:  http.StatusForbidden,
-	NotFound:            http.StatusNotFound,
-	IdempotencyConflict: http.StatusConflict,
-	VoiceLimitReached:   http.StatusConflict,
-	RateLimited:         http.StatusTooManyRequests,
-	TooManyAtOnce:       http.StatusTooManyRequests,
-	Internal:            http.StatusInternalServerError,
-	ProviderUnavailable: http.StatusServiceUnavailable,
-	QueueFull:           http.StatusServiceUnavailable,
-}
-
-// Schema lists every code in the API reference, so the website's types know them too.
-func (Code) Schema(huma.Registry) *huma.Schema {
-	names := make([]string, 0, len(statuses))
-	for code := range statuses {
-		names = append(names, string(code))
+func (code) Schema(huma.Registry) *huma.Schema {
+	names := make([]string, 0, len(core.Statuses))
+	for name := range core.Statuses {
+		names = append(names, string(name))
 	}
 	slices.Sort(names)
 	schema := &huma.Schema{Type: huma.TypeString}
@@ -68,14 +31,15 @@ func (Code) Schema(huma.Registry) *huma.Schema {
 	return schema
 }
 
-// Error is the body of every failed request. Its message is safe to show a customer.
+// Error is the body of every failed request.
 type Error struct {
-	Body ErrorDetails `json:"error"`
+	Body    ErrorDetails `json:"error"`
+	headers http.Header
 }
 
 // ErrorDetails says what went wrong and what to do next.
 type ErrorDetails struct {
-	Code      Code           `json:"code"`
+	Code      code           `json:"code"`
 	Message   string         `json:"message" doc:"What happened and what to do next."`
 	RequestID string         `json:"request_id"`
 	Details   map[string]any `json:"details,omitempty"`
@@ -84,9 +48,45 @@ type ErrorDetails struct {
 func (e *Error) Error() string { return e.Body.Message }
 
 // GetStatus is the HTTP status that goes with the code.
-func (e *Error) GetStatus() int { return statuses[e.Body.Code] }
+func (e *Error) GetStatus() int { return core.Statuses[core.Code(e.Body.Code)] }
 
-// Fail builds an error for a handler to return.
-func Fail(ctx context.Context, code Code, message string, details map[string]any) *Error {
-	return &Error{ErrorDetails{code, message, requestID(ctx), details}}
+// GetHeaders adds Retry-After when waiting helps.
+func (e *Error) GetHeaders() http.Header { return e.headers }
+
+const surprise = "Something went wrong on our side. Please try again."
+
+// explain turns any error into an answer. Only our own errors keep their words: everything else is
+// logged for us and hidden from the customer.
+func explain(ctx context.Context, err error) *Error {
+	var known *core.Error
+	if !errors.As(err, &known) {
+		if r, ok := ctx.Value(requestKey{}).(request); ok && ctx.Err() == nil {
+			r.log.Error("unexpected error", "request_id", r.id, "problem", err.Error())
+		}
+		known = &core.Error{Code: core.Internal, Message: surprise}
+	}
+	answer := &Error{Body: ErrorDetails{code(known.Code), known.Message, requestID(ctx), known.Details}}
+	if known.RetryAfter > 0 {
+		answer.headers = http.Header{"Retry-After": {strconv.Itoa(int(math.Ceil(known.RetryAfter.Seconds())))}}
+	}
+	return answer
+}
+
+func refuse(ctx context.Context, c core.Code, message string, details map[string]any) *Error {
+	return explain(ctx, &core.Error{Code: c, Message: message, Details: details})
+}
+
+// writeError answers outside a handler, where the framework does not do it for us.
+func writeError(w http.ResponseWriter, err *Error) {
+	for name, values := range err.headers {
+		w.Header()[name] = values
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(err.GetStatus())
+	_ = json.NewEncoder(w).Encode(err)
+}
+
+func deny(hc huma.Context, err error) {
+	_, w := humago.Unwrap(hc)
+	writeError(w, explain(hc.Context(), err))
 }

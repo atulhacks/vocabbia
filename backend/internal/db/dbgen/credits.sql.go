@@ -29,18 +29,24 @@ func (q *Queries) GetBalance(ctx context.Context, workspaceID uuid.UUID) (GetBal
 }
 
 const reserveCredits = `-- name: ReserveCredits :one
-SELECT reserve_credits($1::uuid, $2::uuid, $3::bigint)::boolean
+SELECT reserve_credits($1::uuid, $2::uuid, $3::bigint, $4::interval)::boolean
 `
 
 type ReserveCreditsParams struct {
 	ID          uuid.UUID
 	WorkspaceID uuid.UUID
 	Amount      int64
+	Lasts       time.Duration
 }
 
 // Holds credits before any paid work. False means no active plan or too few credits.
 func (q *Queries) ReserveCredits(ctx context.Context, arg ReserveCreditsParams) (bool, error) {
-	row := q.db.QueryRow(ctx, reserveCredits, arg.ID, arg.WorkspaceID, arg.Amount)
+	row := q.db.QueryRow(ctx, reserveCredits,
+		arg.ID,
+		arg.WorkspaceID,
+		arg.Amount,
+		arg.Lasts,
+	)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err

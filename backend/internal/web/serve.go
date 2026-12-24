@@ -35,8 +35,8 @@ func Serve(ctx context.Context, log *slog.Logger, port int, handler http.Handler
 	case <-ctx.Done():
 	}
 	log.Info("stopping, finishing open requests")
-	// Render stops the process after 30 seconds, so give up a little earlier.
-	deadline, cancel := context.WithTimeout(context.WithoutCancel(ctx), 25*time.Second)
+	// render.yaml gives us 60 seconds, so give up a little earlier.
+	deadline, cancel := context.WithTimeout(context.WithoutCancel(ctx), 50*time.Second)
 	defer cancel()
 	if err := server.Shutdown(deadline); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err

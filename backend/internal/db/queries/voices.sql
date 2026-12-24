@@ -1,0 +1,63 @@
+-- name: GetVoice :one
+-- A voice this workspace may use: its own, or one from the library.
+SELECT * FROM voices WHERE id = $1 AND deleted_at IS NULL AND (workspace_id = $2 OR workspace_id IS NULL);
+
+-- name: ListVoices :many
+SELECT * FROM voices
+ WHERE deleted_at IS NULL AND status = 'ready' AND (workspace_id = @workspace_id OR workspace_id IS NULL)
+   AND (@owner::text = '' OR (@owner = 'mine') = (workspace_id IS NOT NULL))
+   AND (@language::text = '' OR language = @language)
+   AND (@gender::text = '' OR gender = @gender)
+   AND (@search::text = '' OR strpos(lower(name || ' ' || description), lower(@search)) > 0)
+   AND (@after_name::text = '' OR (lower(name), id) > (@after_name, @after_id::uuid))
+ ORDER BY lower(name), id LIMIT @page_size;
+
+-- name: LockWorkspace :exec
+SELECT 1 FROM workspaces WHERE id = $1 FOR UPDATE;
+
+-- name: CountOwnVoices :one
+SELECT count(*)::int FROM voices
+ WHERE workspace_id = $1 AND deleted_at IS NULL AND status IN ('creating', 'ready');
+
+-- name: CreateVoice :one
+INSERT INTO voices (workspace_id, kind, name, description, language, status)
+VALUES ($1, 'instant_clone', $2, $3, $4, 'creating') RETURNING *;
+
+-- name: RecordConsent :exec
+INSERT INTO voice_consents (voice_id, speaker, speaker_name, statement_version, statement_text,
+                            consent_asset_id, accepted_via, accepted_ip)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+
+-- name: VoiceReady :one
+UPDATE voices SET status = 'ready', provider_voice_id = $2 WHERE id = $1 AND status = 'creating' RETURNING *;
+
+-- name: VoiceFailed :exec
+UPDATE voices SET status = 'failed', deleted_at = now() WHERE id = $1 AND status = 'creating';
+
+-- name: FailStuckVoices :exec
+UPDATE voices SET status = 'failed', deleted_at = now()
+ WHERE status = 'creating' AND created_at < now() - interval '15 minutes';
+
+-- name: UpdateVoice :one
+UPDATE voices SET name = coalesce(sqlc.narg(name), name), description = coalesce(sqlc.narg(description), description)
+ WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status = 'ready' RETURNING *;
+
+-- name: StartDeletingVoice :one
+UPDATE voices SET status = 'deleting', deleted_at = now()
+ WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status = 'ready' RETURNING provider_voice_id;
+
+-- name: VoiceDeleted :exec
+UPDATE voices SET status = 'deleted' WHERE provider_voice_id = @provider_voice_id::text AND status = 'deleting';
+
+-- name: SaveLibraryVoice :exec
+INSERT INTO voices (provider_voice_id, kind, name, description, language, gender, status)
+VALUES (@provider_voice_id::text, 'library', $1, $2, $3, $4, 'ready')
+ON CONFLICT (provider, provider_voice_id) DO UPDATE
+   SET name = excluded.name, description = excluded.description, language = excluded.language,
+       gender = excluded.gender, status = 'ready', deleted_at = NULL
+ WHERE voices.kind = 'library';
+
+-- name: RetireLibraryVoices :execrows
+-- Library voices the provider no longer lists stop being offered.
+UPDATE voices SET status = 'deleted', deleted_at = now()
+ WHERE kind = 'library' AND deleted_at IS NULL AND NOT (provider_voice_id = ANY(@listed::text[]));

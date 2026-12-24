@@ -24,6 +24,16 @@ make dev
 
 The worker runs too, but has no address. `/readyz` says whether it is alive. The backend restarts by itself when a Go or SQL file changes. Local data lives in `.data`; delete that folder to start fresh. Private settings, such as a bot token, go in a `.env` file, which git ignores.
 
+## Hear it speak
+
+Put your Cartesia key in a file called `.env` in this folder, as `CARTESIA_API_KEY=...`, and restart `make dev`. Then, in a second terminal:
+
+```bash
+make try TEXT="Namaste! Vocabbia bol raha hai." LANGUAGE=hi
+```
+
+It makes an access code, unlocks a workspace, creates an API key and saves `vocabbia.mp3`, the same path a customer takes.
+
 ## Everyday commands
 
 | Command | Does |
