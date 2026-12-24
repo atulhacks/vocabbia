@@ -73,7 +73,7 @@ These prices are **proposals**. Cost assumes ₹90 per dollar, and excludes GST 
 | API keys                    | No      | Yes        | Yes     |
 | Cartesia cost if fully used | ₹141    | ₹529       | ₹1,764  |
 
-- **Break-even:** Cartesia plus hosting is about $83 (₹7,470) a month, which is 15 Starter or 5 Creator customers.
+- **Break-even:** Cartesia plus hosting is about $332 (₹29,880) a month, which is 60 Starter or 20 Creator customers. Render's workspace plan is extra.
 - **Ceiling:** 1.25M credits covers 31 Starter, 8 Creator or 2 Studio customers using everything they paid for.
 - **Selling guard:** new sign-ups pause when credits sold reach a limit you set, first 1.1M. You then upgrade or turn on overage. Without this, paying customers could find the service empty.
 

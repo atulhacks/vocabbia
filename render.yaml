@@ -1,59 +1,118 @@
 # yaml-language-server: $schema=https://render.com/schema/render.yaml.json
-# Everything Vocabbia needs on Render. New commits deploy only after GitHub's checks pass.
-# Smallest paid sizes, about $34 a month. Singapore is Render's closest region to India.
+#
+# Vocabbia on Render. Needs a Pro workspace or higher (autoscaling, standby database, isolation).
+#
+# - Two copies of every service, so one failing or restarting is never noticed.
+# - New commits deploy only after GitHub's checks pass, and only the folder that changed deploys.
+# - Nothing but our own services can reach the database.
+# - Singapore is Render's closest region to India.
+#
+# About $283 a month at rest, and at most about $408 when every service is at its busiest size.
+# Bigger machines would not make speech faster: Cartesia's Startup plan runs 5 requests at once.
 
-databases:
-  - name: vocabbia-db
-    region: singapore
-    plan: basic-256mb
-    postgresMajorVersion: "18"
-    databaseName: vocabbia
-    user: vocabbia
-    ipAllowList: [] # Reachable only from our own services.
+previews:
+  generation: manual # Put [render preview] in a pull request's title to get a full copy.
+  expireAfterDays: 3
 
-services:
-  - type: web
-    name: vocabbia-api
-    runtime: docker
-    region: singapore
-    plan: 0.5c-512mb
-    rootDir: backend
-    dockerCommand: vocabbia api
-    preDeployCommand: vocabbia migrate
-    healthCheckPath: /healthz
-    autoDeployTrigger: checksPass
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase: { name: vocabbia-db, property: connectionString }
+projects:
+  - name: vocabbia
+    environments:
+      - name: production
+        networking:
+          isolation: enabled
+        permissions:
+          protection: enabled
 
-  - type: worker
-    name: vocabbia-worker
-    runtime: docker
-    region: singapore
-    plan: 0.5c-512mb
-    rootDir: backend
-    dockerCommand: vocabbia worker
-    autoDeployTrigger: checksPass
-    envVars:
-      - key: DATABASE_URL
-        fromDatabase: { name: vocabbia-db, property: connectionString }
+        databases:
+          - name: vocabbia-db
+            region: singapore
+            plan: 1c-4g # 100 connections. internal/db/db.go explains how they are shared.
+            previewPlan: 0.1c-256mb
+            postgresMajorVersion: "18"
+            databaseName: vocabbia
+            user: vocabbia
+            diskSizeGB: 15
+            storageAutoscalingEnabled: true
+            highAvailability:
+              enabled: true
+            ipAllowList: []
 
-  - type: web
-    name: vocabbia-bot
-    runtime: docker
-    region: singapore
-    plan: 0.5c-512mb
-    rootDir: backend
-    dockerCommand: vocabbia bot
-    healthCheckPath: /healthz
-    autoDeployTrigger: checksPass
-    # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET are added here in phase 4.
+        services:
+          - type: web
+            name: vocabbia-api
+            runtime: docker
+            region: singapore
+            plan: 1c-2g
+            rootDir: backend
+            dockerCommand: vocabbia api
+            preDeployCommand: vocabbia migrate
+            healthCheckPath: /healthz
+            autoDeployTrigger: checksPass
+            maxShutdownDelaySeconds: 60 # Speech that is streaming gets to finish.
+            scaling:
+              minInstances: 2
+              maxInstances: 4
+              targetCPUPercent: 60
+              targetMemoryPercent: 75
+            previews:
+              plan: 0.5c-512mb
+              numInstances: 1
+            envVars:
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: vocabbia-db
+                  property: connectionString
 
-  - type: web
-    name: vocabbia-web
-    runtime: docker
-    region: singapore
-    plan: 0.5c-512mb
-    rootDir: web
-    healthCheckPath: /healthz
-    autoDeployTrigger: checksPass
+          - type: worker
+            name: vocabbia-worker
+            runtime: docker
+            region: singapore
+            plan: 1c-2g
+            rootDir: backend
+            dockerCommand: vocabbia worker
+            autoDeployTrigger: checksPass
+            maxShutdownDelaySeconds: 60
+            scaling:
+              minInstances: 2
+              maxInstances: 3
+              targetCPUPercent: 65
+              targetMemoryPercent: 75
+            previews:
+              plan: 0.5c-512mb
+              numInstances: 1
+            envVars:
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: vocabbia-db
+                  property: connectionString
+
+          - type: web
+            name: vocabbia-bot
+            runtime: docker
+            region: singapore
+            plan: 0.5c-512mb # It only passes messages along, and uses about 15 MB.
+            numInstances: 2
+            rootDir: backend
+            dockerCommand: vocabbia bot
+            healthCheckPath: /healthz
+            autoDeployTrigger: checksPass
+            previews:
+              numInstances: 1
+            # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET are added here in phase 4.
+
+          - type: web
+            name: vocabbia-web
+            runtime: docker
+            region: singapore
+            plan: 1c-2g
+            rootDir: web
+            healthCheckPath: /healthz
+            autoDeployTrigger: checksPass
+            scaling:
+              minInstances: 2
+              maxInstances: 4
+              targetCPUPercent: 60
+              targetMemoryPercent: 75
+            previews:
+              plan: 0.5c-512mb
+              numInstances: 1

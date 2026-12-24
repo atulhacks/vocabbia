@@ -2,6 +2,8 @@ package db_test
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -183,5 +185,27 @@ func TestTwoDeploysCanMigrateAtOnce(t *testing.T) {
 	}
 	if plans != 3 {
 		t.Errorf("%d plans, want 3", plans)
+	}
+}
+
+func TestWaitUntilMigrated(t *testing.T) {
+	address := dbtest.Empty(t)
+	pool, err := db.Open(context.Background(), address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	log := slog.New(slog.DiscardHandler)
+
+	soon, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)
+	defer cancel()
+	if err := db.WaitUntilMigrated(soon, log, pool); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("an empty database counted as ready: %v", err)
+	}
+	if err := db.Migrate(t.Context(), address); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.WaitUntilMigrated(t.Context(), log, pool); err != nil {
+		t.Error(err)
 	}
 }

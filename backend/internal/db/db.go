@@ -28,7 +28,9 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, err
 	}
-	config.MaxConns = 10
+	// Render's 100 connections must cover every copy of the API and worker, twice over while a
+	// deploy swaps old for new: (4 + 3) x 6 x 2 = 84. See render.yaml before raising this.
+	config.MaxConns = 6
 	config.ConnConfig.ConnectTimeout = 5 * time.Second
 	config.ConnConfig.RuntimeParams["application_name"] = "vocabbia"
 	config.ConnConfig.RuntimeParams["statement_timeout"] = "15000"

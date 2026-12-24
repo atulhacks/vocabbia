@@ -73,6 +73,9 @@ func runWorker(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
+	if err := db.WaitUntilMigrated(ctx, log, pool); err != nil {
+		return err
+	}
 	return worker.Run(ctx, log, pool)
 }
 

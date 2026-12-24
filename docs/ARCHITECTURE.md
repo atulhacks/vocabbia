@@ -106,17 +106,25 @@ The Startup plan allows 5 speech requests at once. This is the tightest limit in
 
 ## Hosting on Render
 
-| Service | Smallest paid size | Per month |
-|---|---|---|
-| web, api, bot, worker | 4 × $7 | $28 |
-| Postgres | 256 MB | $6 |
-| **Total** | | **$34** |
+| Service | Size | Copies | Per month |
+|---|---|---|---|
+| api | 1 CPU, 2 GB | 2 to 4 | $50 to $100 |
+| worker | 1 CPU, 2 GB | 2 to 3 | $50 to $75 |
+| web | 1 CPU, 2 GB | 2 to 4 | $50 to $100 |
+| bot | 0.5 CPU, 512 MB | 2 | $14 |
+| Postgres | 1 CPU, 4 GB, 15 GB disk | 1 plus a standby | $119 |
+| **Total** | | | **$283 to $408** |
 
-File storage and email are extra. Sizes are a starting point; the load test in phase 6 decides the real ones.
+The workspace plan, file storage and email are extra. Copies are added and removed by load.
 
+- **Two copies of everything**, so one failing or restarting is never noticed. If the database fails, Render switches to the standby after about 30 seconds.
+- **Bigger machines wouldn't help yet.** Cartesia's Startup plan runs 5 requests at once, and that limit is reached long before these machines are busy.
+- **Safe deploys.** The API's pre-deploy step runs migrations. Workers wait until the database matches their version.
+- **100 database connections** are shared by every copy, counted twice because old and new run together during a deploy. `internal/db/db.go` has the sum.
+- **Previews.** Put `[render preview]` in a pull request's title to get a small, separate copy of everything for 3 days.
 - Free Render services aren't suitable: web services sleep after 15 minutes, and free Postgres expires after 30 days.
-- One `render.yaml` describes everything. Migrations run as the pre-deploy step of `api` only.
-- Paid Postgres includes recovery to any point in the past 3 days on the Hobby workspace. We add a nightly export to our own storage.
+- One `render.yaml` describes everything.
+- Paid Postgres can be restored to an earlier moment. We add a nightly export to our own storage.
 - **Moving hosts:** the backend and the website are two Docker images that need only `DATABASE_URL`, S3 settings and secrets. A `compose.yaml` runs the same images on a VPS or locally. Nothing uses a Render-only feature.
 
 ## Choices to revisit

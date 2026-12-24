@@ -37,11 +37,6 @@ func TestTheServicesWorkTogether(t *testing.T) {
 	}
 	apiPort, botPort := freePort(t), freePort(t)
 
-	migrate := exec.CommandContext(t.Context(), program, "migrate")
-	migrate.Env = settings(0)
-	if out, err := migrate.CombinedOutput(); err != nil {
-		t.Fatalf("migrate: %v\n%s", err, out)
-	}
 	running := map[string]*exec.Cmd{}
 	for name, port := range map[string]int{"api": apiPort, "worker": 0, "bot": botPort} {
 		c := exec.CommandContext(t.Context(), program, name)
@@ -51,6 +46,14 @@ func TestTheServicesWorkTogether(t *testing.T) {
 			t.Fatal(err)
 		}
 		running[name] = c
+	}
+
+	// The services start first on purpose: on Render, a worker can be up before the migration.
+	time.Sleep(time.Second)
+	migrate := exec.CommandContext(t.Context(), program, "migrate")
+	migrate.Env = settings(0)
+	if out, err := migrate.CombinedOutput(); err != nil {
+		t.Fatalf("migrate: %v\n%s", err, out)
 	}
 
 	waitFor(t, fmt.Sprintf("http://127.0.0.1:%d/readyz", apiPort))
