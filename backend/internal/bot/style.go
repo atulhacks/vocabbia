@@ -15,38 +15,29 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/language"
 )
 
-// ───────────────────────── The menu that stays ─────────────────────────
+// ───────────────────────── The old keyboard ─────────────────────────
 
-// menu is what the buttons under the message box stand for. Pressing one sends its name.
-var menu = func() map[string]string {
-	all := map[string]string{}
-	for _, w := range speaking {
-		for i, command := range menuCommands {
-			all[w.Menu[i]] = command
-		}
+// oldKeys are the buttons that were under the message box for a while. Someone can still press one
+// before it is gone, and it must not be read aloud and paid for.
+var oldKeys = map[string]string{
+	"🎭 Voices": "voices", "🎛 Style": "style", "🕘 History": "history", "🏠 Home": "home", "👤 Profile": "profile", "❓ Help": "help",
+	"🎭 आवाज़ें": "voices", "🎛 अंदाज़": "style", "🕘 इतिहास": "history", "🏠 होम": "home", "👤 प्रोफ़ाइल": "profile", "❓ मदद": "help",
+}
+
+// clearKeys takes that keyboard away, once for each person. Only a new message can do that, so one is sent and deleted.
+func (g *guest) clearKeys() {
+	if g.mem.Cleared {
+		return
 	}
-	return all
-}()
-
-var menuCommands = [6]string{"voices", "style", "history", "home", "profile", "help"}
-
-// greet says hello and puts the menu under the message box.
-func (g *guest) greet() {
-	m := g.w.Menu
-	key := func(i int) models.KeyboardButton { return models.KeyboardButton{Text: m[i]} }
-	err := patiently(g.ctx, func() error {
-		_, err := g.telegram.SendMessage(g.ctx, &bot.SendMessageParams{
-			ChatID: g.id, Text: fmt.Sprintf(g.w.Hello, safeHTML(g.first)), ParseMode: models.ParseModeHTML,
-			ReplyMarkup: &models.ReplyKeyboardMarkup{
-				Keyboard: [][]models.KeyboardButton{{key(0), key(1), key(2)}, {key(3), key(4), key(5)}}, IsPersistent: true, ResizeKeyboard: true,
-				InputFieldPlaceholder: g.w.TypeHere,
-			},
-		})
-		return err
+	sent, err := g.telegram.SendMessage(g.ctx, &bot.SendMessageParams{
+		ChatID: g.id, Text: "👌", DisableNotification: true, ReplyMarkup: &models.ReplyKeyboardRemove{RemoveKeyboard: true},
 	})
 	if err != nil {
-		g.report("greet", err)
+		return // It is tried again next time.
 	}
+	g.forget(sent.ID)
+	g.mem.Cleared = true
+	g.keep()
 }
 
 // ───────────────────────── Style ─────────────────────────

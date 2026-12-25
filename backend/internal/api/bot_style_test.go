@@ -11,8 +11,21 @@ func TestStyleInTheBot(t *testing.T) {
 	ravi := telegram.Person(b, 7, "Ravi", "en")
 	ravi.Say("/start " + w.code("creator", 30))
 
-	ravi.Say("🎛 Style") // The button under the message box.
+	ravi.Say("🎛 Style") // A button of the old keyboard opens Style and is not read aloud.
 	ravi.Reads("Feeling: 🙂 Normal")
+	cleared := 0
+	for _, call := range telegram.Calls("sendMessage") {
+		markup := call.Values["reply_markup"]
+		if strings.Contains(markup, `"remove_keyboard":true`) {
+			cleared++
+		}
+		if strings.Contains(markup, `"keyboard":`) {
+			t.Errorf("a keyboard was put under the message box: %s", markup)
+		}
+	}
+	if cleared != 1 || len(telegram.Calls("deleteMessage")) != 2 { // that message, and the code
+		t.Errorf("the old keyboard was cleared %d times, want once, and its message deleted", cleared)
+	}
 	ravi.Press("Feeling")
 	ravi.Press("▶")
 	ravi.Press("Triumphant")

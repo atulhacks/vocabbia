@@ -34,8 +34,9 @@ type memory struct {
 	Feeling  string    `json:"feeling,omitempty"`
 	Last     string    `json:"last,omitempty"` // the latest thing they made
 	Search   string    `json:"search,omitempty"`
-	Step     string    `json:"step,omitempty"` // what we are waiting for
-	Until    time.Time `json:"until,omitzero"` // how long we wait
+	Cleared  bool      `json:"cleared,omitempty"` // the old keyboard is gone
+	Step     string    `json:"step,omitempty"`    // what we are waiting for
+	Until    time.Time `json:"until,omitzero"`    // how long we wait
 	Clone    *cloning  `json:"clone,omitempty"`
 }
 
@@ -158,10 +159,12 @@ func (g *guest) answer() {
 		if !popping[verb] {
 			g.quiet() // At once, because Telegram forgets a pressed button after a few seconds.
 		}
+		g.clearKeys()
 		g.press(g.pressed.Data)
 		g.quiet()
 		return
 	}
+	g.clearKeys()
 	text := strings.TrimSpace(g.message.Text)
 	if strings.HasPrefix(text, "/") && len(g.message.Entities) > 0 && g.message.Entities[0].Type == models.MessageEntityTypeBotCommand && g.message.Entities[0].Offset == 0 {
 		command, rest, _ := strings.Cut(text, " ")
@@ -170,7 +173,7 @@ func (g *guest) answer() {
 		g.command(strings.ToLower(command), strings.TrimSpace(rest))
 		return
 	}
-	if command := menu[text]; command != "" { // The buttons that stay under the message box.
+	if command := oldKeys[text]; command != "" {
 		g.stopWaiting()
 		g.command(command, "")
 		return
@@ -210,7 +213,6 @@ func (g *guest) command(name, rest string) {
 			g.redeem(rest)
 			return
 		}
-		g.greet()
 		if code, shared := strings.CutPrefix(rest, "v_"); shared {
 			g.offered(code)
 			return

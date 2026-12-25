@@ -14,21 +14,20 @@ type words struct {
 	AboutShort string
 	Commands   [][2]string
 	Months     [12]string
-	Menu       [6]string // the buttons under the message box, in the order of menuCommands
 
-	Hello, TypeHere, StyleButton, ProfileButton, Words, Again, NothingToRead string
-	Style, Volume, Model, SendAs, AsVoice, AsFile, Clean, CleanOn, CleanOff  string
-	Sample, SampleText, Reset, AskReset, YesReset, Saved, Auto, BadNumber    string
-	PickFeeling, PickSpeed, PickVolume, PickTalk, PickModel, MoreFeelings    string
-	WordsAbout, NoWords, TeachWord, TypeWords, BadWord, HardWord, WordSaved  string
-	WordCard, HearWord, WordGone                                             string
-	Share, AskShare, YesShare, Sharing, SendFriend, StopShare, ShareText     string
-	SharedLater, SharedGone, Offered, TakeVoice, SharedVoices, TabShared     string
-	NoShared, SharedWithYou, Leave                                           string
-	Accents, PickAccent, Teaching, OwnAccent, AlsoSpeaks, MoreAccents        string
-	Everyone, Women, Men, Neutral, MadeOn                                    string
-	Profile, ProfileNoPlan, Usage, UsageAbout, Website, Month, Week          string
-	Subtitles, SubtitlesAbout                                                string
+	StyleButton, ProfileButton, Words, Again, NothingToRead                 string
+	Style, Volume, Model, SendAs, AsVoice, AsFile, Clean, CleanOn, CleanOff string
+	Sample, SampleText, Reset, AskReset, YesReset, Saved, Auto, BadNumber   string
+	PickFeeling, PickSpeed, PickVolume, PickTalk, PickModel, MoreFeelings   string
+	WordsAbout, NoWords, TeachWord, TypeWords, BadWord, HardWord, WordSaved string
+	WordCard, HearWord, WordGone                                            string
+	Share, AskShare, YesShare, Sharing, SendFriend, StopShare, ShareText    string
+	SharedLater, SharedGone, Offered, TakeVoice, SharedVoices, TabShared    string
+	NoShared, SharedWithYou, Leave                                          string
+	Accents, PickAccent, Teaching, OwnAccent, AlsoSpeaks, MoreAccents       string
+	Everyone, Women, Men, Neutral, MadeOn                                   string
+	Profile, ProfileNoPlan, Usage, UsageAbout, Website, Month, Week         string
+	Subtitles, SubtitlesAbout                                               string
 
 	Home, Welcome, NoVoice, SendWords              string
 	Voices, Clone, History, PlanButton, HelpButton string
@@ -96,9 +95,8 @@ var english = &words{
 		{"start", "🏠 Home"}, {"voices", "🎭 Choose a voice"}, {"style", "🎛 Feeling, speed, language and more"}, {"clone", "➕ Copy your voice"}, {"words", "📖 Teach me names and brands"}, {"history", "🕘 Things you made"}, {"profile", "👤 You and your credits"}, {"usage", "📊 What you used"},
 		{"plan", "⭐ Your plan"}, {"language", "🌐 English or हिन्दी"}, {"help", "❓ Help"}, {"paysupport", "💬 Help with a payment"}, {"terms", "📄 The rules"},
 	},
-	Months: [12]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"},
-	Menu:   [6]string{"🎭 Voices", "🎛 Style", "🕘 History", "🏠 Home", "👤 Profile", "❓ Help"},
-	Hello:  "👋 Hi %s!", TypeHere: "Type anything to hear it…", StyleButton: "🎛 Style", ProfileButton: "👤 Profile", Words: "📖 My words", Again: "🔁 Again",
+	Months:      [12]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"},
+	StyleButton: "🎛 Style", ProfileButton: "👤 Profile", Words: "📖 My words", Again: "🔁 Again",
 	NothingToRead: "There's nothing to read in that. I skip links and emoji. You can change that in 🎛 Style.",
 	Style:         "🎛 <b>Style</b>\nHow I sound when I speak for you.\n\n🎭 Voice: <b>%s</b>\n😊 Feeling: <b>%s</b>\n⏩ Speed: <b>%s</b>\n🔊 Volume: <b>%s</b>\n🌐 Language: <b>%s</b>\n🧠 Model: <b>%s</b>\n📦 Send as: <b>%s</b>\n🧹 Links and emoji: <b>%s</b>",
 	Volume:        "🔊 Volume", Model: "🧠 Model", SendAs: "📦 Voice or file", AsVoice: "voice message", AsFile: "MP3 file", Clean: "🧹 Links and emoji", CleanOn: "skipped", CleanOff: "read out",
@@ -272,9 +270,8 @@ var hindi = &words{
 		{"start", "🏠 होम"}, {"voices", "🎭 आवाज़ चुनिए"}, {"style", "🎛 भाव, रफ़्तार, भाषा और बहुत कुछ"}, {"clone", "➕ अपनी आवाज़ सिखाइए"}, {"words", "📖 नाम और ब्रांड बोलना सिखाइए"}, {"history", "🕘 पहले बनाया हुआ"}, {"profile", "👤 आप और आपके क्रेडिट"}, {"usage", "📊 आपका इस्तेमाल"},
 		{"plan", "⭐ आपका प्लान"}, {"language", "🌐 हिन्दी या English"}, {"help", "❓ मदद"}, {"paysupport", "💬 पेमेंट में मदद"}, {"terms", "📄 नियम"},
 	},
-	Months: [12]string{"जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"},
-	Menu:   [6]string{"🎭 आवाज़ें", "🎛 अंदाज़", "🕘 इतिहास", "🏠 होम", "👤 प्रोफ़ाइल", "❓ मदद"},
-	Hello:  "👋 नमस्ते %s!", TypeHere: "कुछ भी लिखिए और सुनिए…", StyleButton: "🎛 अंदाज़", ProfileButton: "👤 प्रोफ़ाइल", Words: "📖 मेरे शब्द", Again: "🔁 फिर से",
+	Months:      [12]string{"जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"},
+	StyleButton: "🎛 अंदाज़", ProfileButton: "👤 प्रोफ़ाइल", Words: "📖 मेरे शब्द", Again: "🔁 फिर से",
 	NothingToRead: "इसमें पढ़ने लायक कुछ नहीं है। मैं लिंक और इमोजी छोड़ देती हूँ। इसे 🎛 अंदाज़ में बदल सकते हैं।",
 	Style:         "🎛 <b>अंदाज़</b>\nआपके लिए मैं कैसे बोलती हूँ।\n\n🎭 आवाज़: <b>%s</b>\n😊 भाव: <b>%s</b>\n⏩ रफ़्तार: <b>%s</b>\n🔊 ऊँचाई: <b>%s</b>\n🌐 भाषा: <b>%s</b>\n🧠 मॉडल: <b>%s</b>\n📦 कैसे भेजूँ: <b>%s</b>\n🧹 लिंक और इमोजी: <b>%s</b>",
 	Volume:        "🔊 ऊँचाई", Model: "🧠 मॉडल", SendAs: "📦 वॉइस या फ़ाइल", AsVoice: "वॉइस मैसेज", AsFile: "MP3 फ़ाइल", Clean: "🧹 लिंक और इमोजी", CleanOn: "छोड़ देती हूँ", CleanOff: "पढ़ती हूँ",

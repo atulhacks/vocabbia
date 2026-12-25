@@ -56,7 +56,7 @@ func TestFromStartToAClonedVoice(t *testing.T) {
 	ravi.Reads("doesn't work")
 	ravi.Say(strings.ToLower(w.code("starter", 30)))
 	ravi.Reads("<b>Starter</b> plan is open! You have 40,000 credits")
-	if len(telegram.Calls("deleteMessage")) != 2 {
+	if len(telegram.Calls("deleteMessage")) != 3 { // both codes, and the message that cleared the old keyboard
 		t.Error("a code stayed in the chat")
 	}
 

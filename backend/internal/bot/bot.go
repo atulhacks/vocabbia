@@ -132,6 +132,9 @@ func (b *Bot) introduce(ctx context.Context) error {
 			return err
 		}
 	}
+	if _, err := b.telegram.SetChatMenuButton(ctx, &bot.SetChatMenuButtonParams{MenuButton: models.MenuButtonCommands{Type: models.MenuButtonTypeCommands}}); err != nil {
+		return err
+	}
 	for code, w := range speaking {
 		if code == "en" {
 			code = "" // for everyone whose language we do not know

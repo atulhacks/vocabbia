@@ -9,7 +9,7 @@ The bot is a full Vocabbia client. The test for every screen: **could someone wh
 3. Every screen leads to **Home**. Every task with steps shows "Step 1 of 4" and **Cancel**.
 4. At most 6 voices or 8 languages on a page, then ◀ 2/9 ▶.
 5. Commands exist, but nobody needs them: `/start`, `/voices`, `/style`, `/speed 1.15`, `/volume 1.3`, `/words`, `/clone`, `/history`, `/profile`, `/usage`, `/plan`, `/language`, `/help`, `/paysupport`, `/terms`.
-6. Six buttons stay under the message box: Voices, Style, History, Home, Profile, Help.
+6. Nothing sits under the message box. The Menu button beside it opens the commands.
 7. The bot works in private chats only.
 8. Bia says everything in English or Hindi. All her words are in `backend/internal/bot/words.go`, and a test checks that neither language misses any.
 

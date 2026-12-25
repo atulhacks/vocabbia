@@ -632,8 +632,6 @@ func (g *guest) setWords(code string) {
 		g.w, g.mem.Language = w, code
 		g.keep()
 		g.quiet()
-		g.greet()       // The menu under the message box changes too.
-		g.pressed = nil // So Home comes below it.
 	}
 	g.home()
 }
