@@ -19,6 +19,7 @@ export interface Billing {
   current: null | {
     plan: string;
     paid: boolean;
+    stars: boolean;
     until: string;
     cancelled: boolean;
     failing: boolean;

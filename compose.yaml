@@ -52,6 +52,13 @@ services:
   bot:
     <<: *backend
     command: vocabbia bot
+    environment:
+      PORT: "8080"
+      API_URL: http://api:8080
+      INTERNAL_KEY: ${INTERNAL_KEY:?Set INTERNAL_KEY}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      SUPPORT_TELEGRAM: ${SUPPORT_TELEGRAM:-}
+      RENDER_EXTERNAL_URL: ${BOT_URL:-} # Where Telegram can reach the bot, with https://
     ports: ["127.0.0.1:4001:8080"]
   web:
     build: ./web

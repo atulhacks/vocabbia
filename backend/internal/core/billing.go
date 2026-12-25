@@ -126,6 +126,10 @@ func (c *Core) Checkout(ctx context.Context, workspace uuid.UUID, plan string) (
 		if err != nil && !missing(err) {
 			return err
 		}
+		if err == nil && has.Provider == "telegram_stars" && !has.CancelAtPeriodEnd {
+			// Only the bot can stop Telegram from taking Stars, so nobody can end up paying twice.
+			return fail(AlreadySubscribed, "You pay for your plan with Stars. Stop it in the Telegram bot first, under My plan, and then choose one here.")
+		}
 		if err == nil && has.Provider == "razorpay" && has.Live == c.till.Live() && has.PlanID == plan && !has.CancelAtPeriodEnd {
 			return fail(AlreadySubscribed, "You already have this plan.")
 		}
@@ -399,13 +403,8 @@ func (c *Core) countInvoice(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ou
 		return nil
 	}
 	if replacing {
-		if err := q.EndSubscription(ctx, dbgen.EndSubscriptionParams{ID: has.ID, Status: "expired"}); err != nil {
+		if err := c.replace(ctx, tx, q, &has); err != nil {
 			return err
-		}
-		if has.Provider == "razorpay" { // The check ends it at Razorpay.
-			if _, err := c.queue.InsertTx(ctx, tx, CheckPayment{Subscription: *has.ProviderSubscriptionID}, nil); err != nil {
-				return err
-			}
 		}
 	}
 	if _, err := q.StartPeriod(ctx, dbgen.StartPeriodParams{
@@ -414,6 +413,18 @@ func (c *Core) countInvoice(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, ou
 		return err
 	}
 	return q.SetPaidUntil(ctx, dbgen.SetPaidUntilParams{ID: ours.ID, PaidUntil: until})
+}
+
+// replace ends a plan because another one has just been paid for.
+func (c *Core) replace(ctx context.Context, tx pgx.Tx, q *dbgen.Queries, has *dbgen.Subscription) error {
+	if err := q.EndSubscription(ctx, dbgen.EndSubscriptionParams{ID: has.ID, Status: "expired"}); err != nil {
+		return err
+	}
+	if has.Provider != "razorpay" {
+		return nil
+	}
+	_, err := c.queue.InsertTx(ctx, tx, CheckPayment{Subscription: *has.ProviderSubscriptionID}, nil) // The check ends it at Razorpay.
+	return err
 }
 
 // checkRefund closes a plan whose money went back. Part of it going back changes nothing else.

@@ -107,7 +107,6 @@ func (c *Core) IsFavourite(ctx context.Context, caller *Caller, id uuid.UUID) (b
 // Preview opens a short sample of a voice, which costs nothing. For someone's own voice it is the
 // latest thing they made with it. The caller must close it.
 func (c *Core) Preview(ctx context.Context, caller *Caller, id uuid.UUID) (io.ReadCloser, string, error) {
-	silent := fail(NotFound, "There is no sample of this voice yet.")
 	voice, err := c.Voice(ctx, caller, id)
 	if err != nil {
 		return nil, "", err
@@ -126,6 +125,12 @@ func (c *Core) Preview(ctx context.Context, caller *Caller, id uuid.UUID) (io.Re
 		}
 		return body, kept.ContentType, nil
 	}
+	return c.sample(ctx, voice)
+}
+
+var silent = fail(NotFound, "There is no sample of this voice yet.")
+
+func (c *Core) sample(ctx context.Context, voice *dbgen.Voice) (io.ReadCloser, string, error) {
 	body, kind, err := c.provider.Preview(ctx, *voice.ProviderVoiceID)
 	if errors.Is(err, cartesia.ErrNotFound) {
 		return nil, "", silent

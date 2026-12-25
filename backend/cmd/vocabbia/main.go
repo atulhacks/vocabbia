@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata"
@@ -59,6 +60,7 @@ type Rules struct {
 	Storage     storage.Settings
 	Razorpay    razorpay.Settings
 	ForSale     int64 `env:"CREDITS_FOR_SALE" envDefault:"1100000"` // Each month, all plans together.
+	Stars       bool  `env:"STARS_ON_SALE"`                         // Until then, only testers can pay with Stars.
 }
 
 func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core.Core, error) {
@@ -71,7 +73,7 @@ func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core
 		return nil, nil, err
 	}
 	rules, err := core.New(log, pool, cartesia.New(r.CartesiaKey, r.CartesiaURL), store, core.Options{
-		Slots: r.Slots, Patience: r.Patience, Till: razorpay.New(r.Razorpay), ForSale: r.ForSale,
+		Slots: r.Slots, Patience: r.Patience, Till: razorpay.New(r.Razorpay), ForSale: r.ForSale, Stars: r.Stars,
 	})
 	if err != nil {
 		pool.Close()
@@ -133,22 +135,34 @@ func runWorker(ctx context.Context, log *slog.Logger) error {
 
 func runBot(ctx context.Context, log *slog.Logger) error {
 	settings, err := config.Read[struct {
-		Port   int    `env:"PORT" envDefault:"4001"`
-		Token  string `env:"TELEGRAM_BOT_TOKEN"`
-		Secret string `env:"TELEGRAM_WEBHOOK_SECRET"`
+		Port    int    `env:"PORT" envDefault:"4001"`
+		Token   string `env:"TELEGRAM_BOT_TOKEN"`
+		API     string `env:"API_URL" envDefault:"http://127.0.0.1:4000"`
+		Key     string `env:"INTERNAL_KEY"`
+		Address string `env:"RENDER_EXTERNAL_URL"` // Without it, Telegram is not told where to find us.
+		Support string `env:"SUPPORT_TELEGRAM"`
+		Server  string `env:"TELEGRAM_URL"` // Only tests change this.
 	}]()
 	if err != nil {
 		return err
 	}
-	// Without the secret, anyone could send us fake Telegram messages.
-	if settings.Token != "" && settings.Secret == "" {
-		return errors.New("TELEGRAM_WEBHOOK_SECRET is required with a bot token")
+	if settings.Token != "" && settings.Key == "" {
+		return errors.New("INTERNAL_KEY is required with a bot token")
 	}
-	handler, err := bot.New(ctx, log, bot.Settings{Token: settings.Token, Secret: settings.Secret})
+	if !strings.Contains(settings.API, "://") {
+		settings.API = "http://" + settings.API // Render gives a bare name and port on its private network.
+	}
+	b, err := bot.New(log, bot.Settings{
+		Token: settings.Token, API: settings.API, Key: settings.Key, Address: settings.Address,
+		Support: strings.TrimPrefix(settings.Support, "@"), Server: settings.Server,
+	})
 	if err != nil {
 		return err
 	}
-	return web.Serve(ctx, log, settings.Port, handler)
+	go b.Introduce(ctx)
+	err = web.Serve(ctx, log, settings.Port, b)
+	b.Wait(40 * time.Second) // Voices that are being made still get sent.
+	return err
 }
 
 func runMigrate(ctx context.Context, log *slog.Logger) error {

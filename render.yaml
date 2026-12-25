@@ -84,6 +84,7 @@ projects:
                 sync: false
               - key: CREDITS_FOR_SALE
                 value: "1100000" # Each month, all plans together. Cartesia's Startup plan gives 1.35 million.
+              # STARS_ON_SALE=true lets everyone pay in the bot. Until then, only testers can.
               # "Continue with Google" appears once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are added.
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
@@ -156,15 +157,29 @@ projects:
             name: vocabbia-bot
             runtime: docker
             region: singapore
-            plan: 0.5c-512mb # It only passes messages along, and uses about 15 MB.
+            plan: 0.5c-512mb # It passes messages and recordings along. The hard work happens elsewhere.
             numInstances: 2
             rootDir: backend
             dockerCommand: vocabbia bot
             healthCheckPath: /healthz
             autoDeployTrigger: checksPass
+            maxShutdownDelaySeconds: 60 # Voices that are being made still get sent.
             previews:
               numInstances: 1
-            # TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET are added here in phase 4.
+            envVars:
+              - key: TELEGRAM_BOT_TOKEN
+                sync: false # From @BotFather, typed in by hand. The bot does the rest of its setup itself.
+              - key: API_URL
+                fromService: # Over Render's private network, never the internet.
+                  type: web
+                  name: vocabbia-api
+                  property: hostport
+              - key: INTERNAL_KEY
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: INTERNAL_KEY
+              # SUPPORT_TELEGRAM, the Telegram name of whoever helps customers, is added before sales begin.
 
           - type: web
             name: vocabbia-web

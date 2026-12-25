@@ -48,10 +48,11 @@ Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a mar
 ### Internal and admin
 
 - `/internal/sign-in`: the ways to sign in, and `/telegram` or `/google` to finish one. `/internal/session`: who is signed in, and signing out.
-- `/internal/workspaces`: create a workspace. Under `/{id}`: `/redeem` an access code, and create, list and revoke `/keys`. Checkout and Telegram links come later.
+- `/internal/workspaces`: create a workspace. Under `/{id}`: `/redeem` an access code, and create, list and revoke `/keys`. 
 - `/admin/access-codes`: create, list and revoke. This is how you give someone access without a payment. A code can last up to 366 days, and brings new credits every 30.
 - Later: `/admin/customers`, `/admin/plans`, `/admin/provider`, `/admin/reports`, `/admin/audit`.
 - `/internal/workspaces/{id}/billing`, `/checkout`: plans, payments and cancelling, for the website.
+- `/internal/telegram`, `/internal/library`, `/internal/stars` and `/internal/workspaces/{id}/stars`: who is talking to the bot, public voices, and Telegram Stars.
 - `/webhooks/razorpay`: signature checked against the raw body, saved, answered, then processed.
 
 ## Example

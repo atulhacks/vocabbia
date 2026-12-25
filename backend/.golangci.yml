@@ -24,6 +24,8 @@ linters:
     rules:
       - path: (_test\.go|test/.*\.go)$
         linters: [gosec]
+      - path: internal/bot/words\.go
+        text: G101 # "Type your code" and the like are not passwords.
       - path: cmd/(dev|try)/
         linters: [gosec] # Runs only on a developer's computer, with a local password.
 formatters:

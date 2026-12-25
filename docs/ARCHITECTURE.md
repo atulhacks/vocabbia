@@ -15,7 +15,7 @@
 
 - **api** holds every business rule. If it isn't in the API, it doesn't exist.
 - **web** and **bot** only show screens and call the API.
-- **worker** does anything slow: long scripts, clones, transcription, sending audio to Telegram, cleanup.
+- **worker** does anything slow: long scripts, checking payments, deleting voices, cleanup.
 - **Only `backend/internal/cartesia` may call Cartesia.** Swapping or adding a provider touches one folder.
 
 ## Stack
@@ -55,7 +55,7 @@ backend/                 one Go program: vocabbia api | worker | bot | migrate
     core/                every rule: access, credits, speech, voices
     cartesia/            the only code that calls Cartesia
     audio/, storage/     checking recordings, keeping files
-    billing/             added in phase 3
+    razorpay/            payments on the website
 web/                     Next.js: marketing, studio, developer docs, admin
   app/                   pages, sign-in, and the proxy to the API
   lib/                   server calls, data, sound, recording, looks
@@ -109,6 +109,8 @@ A webhook is only a reason to look. `core/billing.go` then asks Razorpay for the
 - Card numbers go straight from the browser to Razorpay. We keep ids, amounts and receipt links.
 - With `rzp_test_` keys, only workspaces marked as testers can buy (`PUT /admin/workspaces/{id}/tester`), because test cards are public and speech costs real money.
 - `CREDITS_FOR_SALE` is the selling guard: a plan shows as full once every customer together could use more than that in a month.
+
+Telegram Stars work the other way round: Telegram only tells the bot, once. So the bot answers Telegram after the payment is saved, and `core/stars.go` keeps a list of what the bot still has to do at Telegram, such as stopping a replaced plan or returning Stars. [TELEGRAM.md](TELEGRAM.md) has the rest.
 
 ## Security and privacy
 

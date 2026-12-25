@@ -39,7 +39,8 @@ type PlanOffer struct {
 // Paying is the plan someone has, and how it goes on.
 type Paying struct {
 	Plan         string    `json:"plan"`
-	Paid         bool      `json:"paid" doc:"False when it came from an access code."`
+	Paid         bool      `json:"paid" doc:"Paid for on the website."`
+	Stars        bool      `json:"stars" doc:"Paid for in Telegram. Without either, it came from an access code."`
 	Until        time.Time `json:"until" doc:"When the next payment is due, or when it ends."`
 	Cancelled    bool      `json:"cancelled"`
 	Failing      bool      `json:"failing" doc:"The last payment failed and is being tried again."`
@@ -149,12 +150,8 @@ func showBilling(b *core.Billing) Billing {
 		}),
 	}
 	if s := b.Subscription; s != nil {
-		now := Paying{Plan: s.PlanID, Paid: s.Provider == "razorpay", Cancelled: s.CancelAtPeriodEnd}
-		for _, end := range []*time.Time{s.CurrentPeriodEnd, s.AccessUntil, s.PaidUntil} { // The last one known wins.
-			if end != nil {
-				now.Until = *end
-			}
-		}
+		now := Paying{Plan: s.PlanID, Paid: s.Provider == "razorpay", Stars: s.Provider == "telegram_stars", Cancelled: s.CancelAtPeriodEnd}
+		now.Until = lastDay(s)
 		if now.Paid {
 			now.Failing = s.ProviderStatus != nil && (*s.ProviderStatus == "pending" || *s.ProviderStatus == "halted")
 			now.Subscription = *s.ProviderSubscriptionID
@@ -162,6 +159,16 @@ func showBilling(b *core.Billing) Billing {
 		shown.Current = &now
 	}
 	return shown
+}
+
+// lastDay is when a plan ends or renews.
+func lastDay(s *dbgen.Subscription) (last time.Time) {
+	for _, end := range []*time.Time{s.CurrentPeriodEnd, s.AccessUntil, s.PaidUntil} { // The last one known wins.
+		if end != nil {
+			last = *end
+		}
+	}
+	return last
 }
 
 // paymentNotice takes Razorpay's notices. It must answer within five seconds, so it only saves

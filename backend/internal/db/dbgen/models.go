@@ -256,6 +256,11 @@ type TelegramAccount struct {
 	CreatedAt      time.Time
 }
 
+type TelegramUpdate struct {
+	UpdateID int64
+	SeenAt   time.Time
+}
+
 type UsageDaily struct {
 	WorkspaceID uuid.UUID
 	Day         pgtype.Date

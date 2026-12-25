@@ -80,6 +80,13 @@ type Plan struct {
 	RenewsAt          time.Time `json:"period_ends_at"`
 }
 
+func showPlan(p *dbgen.GetActivePlanRow) *Plan {
+	if p == nil {
+		return nil
+	}
+	return &Plan{p.ID, p.Name, p.MonthlyCredits, p.MaxVoices, p.MaxCharsPerRequest, p.MaxConcurrency, p.RequestsPerMinute, p.Api, p.PeriodEnd}
+}
+
 // UsageDay is one day's work.
 type UsageDay struct {
 	Day     string `json:"day" format:"date"`
@@ -273,9 +280,7 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 		if me.Credits.Available, me.Credits.Held, err = rules.Balance(ctx, who); err != nil {
 			return nil, explain(ctx, err)
 		}
-		if p := who.Plan; p != nil {
-			me.Plan = &Plan{p.ID, p.Name, p.MonthlyCredits, p.MaxVoices, p.MaxCharsPerRequest, p.MaxConcurrency, p.RequestsPerMinute, p.Api, p.PeriodEnd}
-		} else {
+		if me.Plan = showPlan(who.Plan); me.Plan == nil {
 			me.Credits.Available = 0 // Credits only work together with a plan.
 		}
 		return answer(me), nil

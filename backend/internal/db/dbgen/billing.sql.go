@@ -140,7 +140,7 @@ func (q *Queries) IsTester(ctx context.Context, id uuid.UUID) (bool, error) {
 }
 
 const listPayments = `-- name: ListPayments :many
-SELECT id, workspace_id, subscription_id, provider, provider_payment_id, currency, amount, status, created_at, live, refunded, receipt_url, period_end FROM payments WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT 60
+SELECT id, workspace_id, subscription_id, provider, provider_payment_id, currency, amount, status, created_at, live, refunded, receipt_url, period_end FROM payments WHERE workspace_id = $1 AND provider = 'razorpay' ORDER BY created_at DESC LIMIT 60
 `
 
 func (q *Queries) ListPayments(ctx context.Context, workspaceID uuid.UUID) ([]Payment, error) {

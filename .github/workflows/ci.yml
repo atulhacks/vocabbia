@@ -58,4 +58,7 @@ jobs:
       matrix: { folder: [backend, web] }
     steps:
       - uses: actions/checkout@v7
-      - run: docker build ${{ matrix.folder }}
+      - run: docker build -t image ${{ matrix.folder }}
+      - name: Voice samples can be converted for Telegram
+        if: matrix.folder == 'backend'
+        run: head -c 96000 /dev/zero | docker run --rm -i image opusenc --quiet --raw --raw-rate 48000 --raw-chan 1 - - | head -c 4 | grep -q OggS

@@ -77,7 +77,7 @@ VALUES ($1, $2, 'razorpay', $3, $4, $5, 'captured', $6, $7, $8, $9)
 ON CONFLICT (provider, provider_payment_id) DO NOTHING;
 
 -- name: ListPayments :many
-SELECT * FROM payments WHERE workspace_id = $1 ORDER BY created_at DESC LIMIT 60;
+SELECT * FROM payments WHERE workspace_id = $1 AND provider = 'razorpay' ORDER BY created_at DESC LIMIT 60;
 
 -- name: SaveRefund :one
 UPDATE payments SET refunded = greatest(refunded, least(amount, @refunded::bigint)),

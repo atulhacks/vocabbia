@@ -4,123 +4,71 @@ The bot is a full Vocabbia client. The test for every screen: **could someone wh
 
 ## Rules
 
-1. One idea per message, two short lines at most, then buttons.
+1. One idea per message, a line or two, then buttons.
 2. Menus edit the same message. New messages are only for results.
-3. Every screen has **Back** and **Home**. Every multi-step task shows "Step 1 of 3" and **Cancel**.
-4. At most 6 choices on a page, then ◀ 2/9 ▶.
-5. Commands exist, but nobody needs them: `/start`, `/speak`, `/voices`, `/clone`, `/plan`, `/help`, `/paysupport`.
-6. The bot works in private chats only at launch.
+3. Every screen leads to **Home**. Every task with steps shows "Step 1 of 4" and **Cancel**.
+4. At most 6 voices or 8 languages on a page, then ◀ 2/9 ▶.
+5. Commands exist, but nobody needs them: `/start`, `/voices`, `/clone`, `/history`, `/plan`, `/language`, `/help`, `/paysupport`, `/terms`.
+6. The bot works in private chats only.
+7. Bia says everything in English or Hindi. All her words are in `backend/internal/bot/words.go`, and a test checks that neither language misses any.
 
 ## Map
 
 ```text
-/start ─┬─ no plan ──► Welcome ─┬─ ⭐ Choose a plan ──► pay with Stars ─┐
-        │                       ├─ 🔑 I have a code ──► redeem ─────────┤
-        │                       ├─ 🔗 Connect website account ──────────┤
-        │                       └─ ▶ Hear examples                      │
-        └─ has plan ──────────────────────► Home ◄──────────────────────┘
+/start ─┬─ no plan ──► Welcome ─┬─ ⭐ See plans ──► pay with Stars ────┐
+        │                       ├─ 🔑 I have a code ──► type it ───────┤
+        │                       └─ ▶ Hear examples (three samples)     │
+        └─ has plan ──────────────────────► Home ◄─────────────────────┘
                                              │
-   🗣 Speak   🎭 Voices   ➕ Clone   📝 Transcribe   🕘 History   ⭐ Plan   ❓ Help
+        🎭 Voices   ➕ Copy a voice   🕘 Made before   ⭐ My plan   ❓ Help   🌐 हिन्दी
 ```
 
-## Screens
+## What people send
 
-**Welcome (no plan)**
-```text
-Hi! I'm Bia. I turn your words into voice.
-Pick a plan to start.
+| They send | They get |
+|---|---|
+| Any words | A voice message. Over 500 letters, the bot says the price first |
+| A voice message | "What shall I do with it?" Write it down, or copy the voice |
+| A .txt file | The price, then the whole script read as one audio file |
+| An access code | Their plan. The bot deletes the message with the code |
 
-[⭐ Choose a plan]
-[🔑 I have a code]  [🔗 Connect account]
-[▶ Hear examples]   [❓ Help]
-```
+Under everything it says: other voice, speed, feeling and file. Choosing a speed or a feeling says the same words again, and keeps that choice for next time. Feelings only work in English, because that is all Cartesia supports.
 
-**Home**
-```text
-Hi Ravi! Send me any text and I'll say it.
-Voice: Asha   Credits: 38,420
+**Copying a voice:** a 10 to 60 second recording, its language, whose voice it is and their consent, then a name. The consent words are the same as on the website, and the record says it was given in Telegram.
 
-[🎭 Voices]      [➕ Clone a voice]
-[📝 Transcribe]  [🕘 History]
-[⭐ My plan]     [❓ Help]
-```
-
-**Speak** needs no menu. Any text sent becomes speech, and the reply carries:
-```text
-🔊 voice message
-Asha, 86 credits
-
-[🔁 Again]  [🎭 Change voice]
-[😊 Feeling] [⏩ Speed]  [⬇ File]
-```
-Feelings only work in English, because that is all Cartesia supports. For other voices, tapping Feeling says so and offers "Pick an English voice".
-
-Text over 500 characters asks first: "This uses 1,240 of your 38,420 credits. Go ahead?"
-
-**Voices**
-```text
-Choose a voice. Tap ▶ to listen.
-[Yours] [Library] [Favourites]
-
-[▶] [Asha, warm, Hindi ✅]
-[▶] [Dev, deep, English]
- …up to 6
-[◀]  2/9  [▶]
-[🔎 Search] [🌐 Language] [🏠 Home]
-```
-
-**Clone**
-```text
-Step 1 of 3: Send a voice message.
-Read this for 10 to 60 seconds, somewhere quiet:
-"…short friendly paragraph…"
-[✖ Cancel]
-
-Step 2 of 3: Whose voice is this?
-[🙋 Mine]  [🤝 Someone who agreed]  [✖ Cancel]
-→ then a voice message saying the consent sentence
-
-Step 3 of 3: Give it a name.
-[Ravi's voice]  or type one   [✖ Cancel]
-
-✅ "Ravi's voice" is ready!
-[▶ Listen] [🗣 Use it] [🏠 Home]
-```
-
-**Transcribe:** send a voice message → "📝 Write it down" or "➕ Clone this voice" → the text, with [🔊 Read aloud] [🌐 Language] [🏠 Home].
-
-**My plan:** plan, credits as a bar, renewal date, [⭐ Upgrade] [✖ Cancel renewal].
-
-**Help:** six picture cards, one task each, with "Try it now" on every card.
+**Voices:** a list for each language, their own, favourites and a search. A voice's card has listen, use, favourite, rename and delete.
 
 ## Access and payment
 
 | Way in | What happens |
 |---|---|
-| Stars | A 30-day Stars subscription. We check the plan and selling guard before accepting, then unlock on the payment message |
-| Access code | Typed once; only its hash is stored, and the bot deletes the message where Telegram allows |
-| Website account | Someone who signed in to the website with Telegram is already linked: the bot opens with their voices and credits. Anyone else gets a link on the website, valid for 10 minutes |
+| Stars | A 30-day Stars subscription. We check the plan, the price, the person and the selling guard just before Telegram takes the Stars |
+| Access code | Typed, or opened as `t.me/<bot>?start=<code>` |
+| Website account | Someone who signs in to the website with Telegram has the same workspace here |
 
-- Telegram caps a subscription at 10,000 Stars per period. Our Stars prices are set in phase 4 from real payout rates.
-- One workspace has one live plan. Someone who already pays on the website isn't offered Stars.
-- Without a plan, only examples, plans and help work.
-
-## When something goes wrong
-
-| Situation | Message | Buttons |
-|---|---|---|
-| Clip too short | "That was 4 seconds. I need at least 10." | Try again, Cancel |
-| Too noisy | "I can hear background noise. Try a quieter room?" | Try again, Use anyway |
-| No credits | "You've used all your credits. They refill on 14 Jan." | See plans, Home |
-| Busy | "Lots of people are talking! You're 3rd in line." | Cancel |
-| Failed | "That didn't work. Your credits are back." | Try again, Home |
+- Without a plan, only three samples, plans, help and the code box work. The API refuses everything else too.
+- `STARS_ON_SALE` opens sales to everyone. Until then only testers can pay, and they get a button that returns their Stars.
+- Prices are 430, 1,290 and 3,850 Stars. Telegram pays bots about $0.013 for a Star, so each brings in about what the same plan does on the website. Buyers pay Telegram more than that for their Stars.
+- One workspace has one plan. Someone who pays on the website is not offered Stars until they cancel there, and the other way round.
+- Changing plans moves unused credits along and stops the old plan at Telegram.
+- Stars that bought nothing, such as one bill paid twice, are sent back at once.
+- The bot never shows website prices or links to website checkout, because Telegram requires Stars for digital goods sold in a bot.
 
 ## How it's built
 
-- Telegram calls our webhook. The bot answers in milliseconds and hands slow work to the queue, because Telegram resends updates that take too long.
-- Each webhook call is checked with a secret token, and each update ID is handled once.
-- Buttons carry a short typed code such as `v:list:own:2`, within Telegram's 64-byte limit. Buttons from an old message open a fresh screen instead of failing.
-- The current step of a task is kept for 30 minutes. After that, the bot says so and offers to restart.
-- All wording is in one file per language: English and Hindi at launch.
-- Voice messages arrive as OGG, which Cartesia accepts for cloning.
-- Phase 4 tests whether Cartesia's MP3 shows as a proper voice message. If not, the worker converts it to OGG Opus.
+- Telegram calls our webhook. The bot sets that up itself when it starts, along with its commands and description. It needs only the token.
+- Every call carries a secret made from the token. Each update is handled once, and its id is remembered for a day.
+- Payments are saved **before** we tell Telegram "got it", so a payment is never lost: if we fail, Telegram sends it again, and each one counts once.
+- Everything else is answered after "got it", because making speech takes longer than Telegram wants to wait. On a restart, the bot first finishes what it was making.
+- The bot decides nothing. What it remembers about someone, such as their voice or the current step, is kept by the API, so any copy of the bot can answer.
+- A step waits 30 minutes. After that, the bot says so, and never reads a late answer out loud.
+- Buttons carry a short code such as `voice:<id>:a.hi.2`, within Telegram's 64 bytes. Old buttons open a fresh screen.
+- Speech is sent as MP3, which Telegram plays as a voice message. Voice samples arrive as WAV, so `opusenc` converts them.
+- Files are limited by Telegram: 20 MB in, 50 MB out. A longer script stays in the website's library.
+- `internal/bot/bottest` is a pretend Telegram. The tests tap through whole journeys on the real API and a real database.
+
+## Before sales open
+
+- `SUPPORT_TELEGRAM`: the name `/paysupport` gives people.
+- A way to return Stars to any customer, in the admin panel (phase 6). Until then only testers can take theirs back.
+- The terms in `/terms`, checked by a lawyer.

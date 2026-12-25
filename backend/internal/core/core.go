@@ -32,6 +32,7 @@ type Core struct {
 	patience time.Duration
 	till     *razorpay.Client
 	forSale  int64
+	stars    bool
 }
 
 // Options change how Core behaves.
@@ -40,6 +41,7 @@ type Options struct {
 	Patience time.Duration // how long a live request waits for its turn
 	Till     *razorpay.Client
 	ForSale  int64 // monthly credits that all plans together may promise
+	Stars    bool  // anyone may pay with Telegram Stars, and not only testers
 }
 
 // New builds the rules on top of a database, a speech provider and, if there is one, file storage.
@@ -54,7 +56,7 @@ func New(log *slog.Logger, pool *pgxpool.Pool, provider *cartesia.Client, store 
 	if o.Till == nil {
 		o.Till = razorpay.New(razorpay.Settings{})
 	}
-	return &Core{log, pool, dbgen.New(pool), provider, store, queue, o.Slots, o.Patience, o.Till, o.ForSale}, nil
+	return &Core{log, pool, dbgen.New(pool), provider, store, queue, o.Slots, o.Patience, o.Till, o.ForSale, o.Stars}, nil
 }
 
 // Caller is who a request acts for, already checked.

@@ -77,7 +77,7 @@ function Current({ email }: { email?: string }) {
             One credit is one character of speech, or one second of transcription.
           </p>
           <Trouble>{error && say(error)}</Trouble>
-          {data?.open && (
+          {data?.open && !(data.current?.stars && !data.current.cancelled) && (
             <section className="grid gap-3 pt-4">
               <h2>{data.current?.paid ? "Change plan" : "Choose a plan"}</h2>
               <Plans
@@ -110,14 +110,25 @@ function Next({
   if (!current) return null;
   const price = plans.find((p) => p.id === current.plan)?.price;
   const goesOn = current.paid && !current.cancelled;
+  const source = current.paid
+    ? "You won’t be charged again."
+    : current.stars
+      ? "You pay with Stars in Telegram, so change it in the bot, under My plan."
+      : "This plan came from an access code.";
   return (
     <div className="set border-line border-t pt-4">
       <div>
-        <h3>{current.failing ? "Payment due" : goesOn ? "Next payment" : "Ends"}</h3>
+        <h3>
+          {current.failing
+            ? "Payment due"
+            : goesOn || (current.stars && !current.cancelled)
+              ? "Next payment"
+              : "Ends"}
+        </h3>
         <p className="lead">
           {goesOn && price
             ? `${rupees(price)} on ${day(current.until)}`
-            : `${day(current.until)}. ${current.paid ? "You won’t be charged again." : "This plan came from an access code."}`}
+            : `${day(current.until)}. ${source}`}
         </p>
       </div>
       {goesOn && (
