@@ -242,7 +242,7 @@ func (c *Client) TeachAccent(ctx context.Context, id, own, accent string) (*Voic
 	if len(voice.Accents) == 0 && own != "" {
 		body, _ := json.Marshal(map[string]string{"accent": own})
 		if err := c.json(ctx, http.MethodPatch, path, "application/json", body, voice); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("setting its own accent %s: %w", own, err)
 		}
 	}
 	body, _ := json.Marshal(map[string][]string{"accents": {accent}})
@@ -432,13 +432,15 @@ func (c *Client) do(ctx context.Context, method, path, contentType string, body 
 		return answer, nil
 	}
 	defer func() { _ = answer.Body.Close() }()
-	return nil, c.failure(answer)
+	return nil, c.failure(answer, strings.HasPrefix(path, "/voices/") && method == http.MethodPatch)
 }
 
-func (c *Client) failure(answer *http.Response) error {
+// failure says what went wrong. Their message can quote the script, so it is kept only where there is none.
+func (c *Client) failure(answer *http.Response, quotable bool) error {
 	var details struct {
 		Code    string `json:"error_code"`
 		Request string `json:"request_id"`
+		Message string `json:"message"`
 	}
 	_ = json.NewDecoder(io.LimitReader(answer.Body, 64<<10)).Decode(&details)
 	kind := ErrRejected
@@ -457,6 +459,8 @@ func (c *Client) failure(answer *http.Response) error {
 		c.breaker.failed()
 		kind = ErrUnavailable
 	}
-	// Their message can quote the script, so it is left out.
+	if quotable {
+		return fmt.Errorf("%w: status %d, code %q, request %s: %.300s", kind, answer.StatusCode, details.Code, details.Request, details.Message)
+	}
 	return fmt.Errorf("%w: status %d, code %q, request %s", kind, answer.StatusCode, details.Code, details.Request)
 }

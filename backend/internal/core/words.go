@@ -196,6 +196,10 @@ func (c *Core) TeachAccent(ctx context.Context, caller *Caller, id uuid.UUID, ac
 	}
 	taught, err := c.provider.TeachAccent(ctx, *voice.ProviderVoiceID, own, accent)
 	if err != nil {
+		c.log.Warn("accent refused", "voice", id, "accent", accent, "problem", err.Error())
+		if errors.Is(err, cartesia.ErrRejected) {
+			return nil, fail(InvalidRequest, "This voice could not learn that accent. Please try another one.")
+		}
 		return nil, providerError(err)
 	}
 	kept, err := keptAccents(taught.Accents)
