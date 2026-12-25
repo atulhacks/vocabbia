@@ -16,6 +16,7 @@ import (
 
 	"github.com/atulhacks/vocabbia/backend/internal/cartesia"
 	"github.com/atulhacks/vocabbia/backend/internal/db/dbgen"
+	"github.com/atulhacks/vocabbia/backend/internal/razorpay"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
 )
 
@@ -29,12 +30,16 @@ type Core struct {
 	queue    *river.Client[pgx.Tx]
 	slots    int
 	patience time.Duration
+	till     *razorpay.Client
+	forSale  int64
 }
 
 // Options change how Core behaves.
 type Options struct {
 	Slots    int           // how many speech requests the provider runs at once
 	Patience time.Duration // how long a live request waits for its turn
+	Till     *razorpay.Client
+	ForSale  int64 // monthly credits that all plans together may promise
 }
 
 // New builds the rules on top of a database, a speech provider and, if there is one, file storage.
@@ -46,7 +51,10 @@ func New(log *slog.Logger, pool *pgxpool.Pool, provider *cartesia.Client, store 
 	if o.Slots <= 0 {
 		return nil, errors.New("there must be at least one speech slot")
 	}
-	return &Core{log, pool, dbgen.New(pool), provider, store, queue, o.Slots, o.Patience}, nil
+	if o.Till == nil {
+		o.Till = razorpay.New(razorpay.Settings{})
+	}
+	return &Core{log, pool, dbgen.New(pool), provider, store, queue, o.Slots, o.Patience, o.Till, o.ForSale}, nil
 }
 
 // Caller is who a request acts for, already checked.

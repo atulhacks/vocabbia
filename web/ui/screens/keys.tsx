@@ -49,7 +49,7 @@ function List() {
               title="API keys are part of Creator and Studio"
               action={
                 <Link href="/plan" className="btn ghost">
-                  See my plan
+                  See plans
                 </Link>
               }
             >

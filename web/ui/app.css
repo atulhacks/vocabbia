@@ -792,6 +792,12 @@
     height: 18px;
     margin-top: 1px;
   }
+  .app .offers {
+    grid-template-columns: 1fr;
+  }
+  .app .offer small {
+    font-size: 14px;
+  }
   .pair {
     display: grid;
     grid-template-columns: 1fr 1fr;

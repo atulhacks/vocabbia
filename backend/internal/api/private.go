@@ -231,4 +231,23 @@ func registerAdmin(api huma.API, rules *core.Core, secrets Secrets) {
 		}
 		return nil, nil
 	})
+
+	huma.Register(admin, huma.Operation{
+		OperationID: "set-tester", Method: http.MethodPut, Path: "/workspaces/{id}/tester", DefaultStatus: http.StatusNoContent,
+		Summary: "Let a workspace buy plans with test money",
+	}, func(ctx context.Context, in *struct {
+		IDInput
+		Body struct {
+			Tester bool `json:"tester"`
+		}
+	}) (*struct{}, error) {
+		id, err := parseID("ws", in.ID)
+		if err == nil {
+			err = rules.SetTester(ctx, id, in.Body.Tester)
+		}
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return nil, nil
+	})
 }

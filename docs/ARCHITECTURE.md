@@ -30,7 +30,7 @@ Versions checked on 24 December 2026.
 | Queue | River, inside Postgres | A job and its credits are saved in one step, so neither exists without the other |
 | Sign-in | Our own, in the API: Telegram first, Google ready to switch on, email link once there is a domain to send from | Sessions stay in our database, and signing in with Telegram links the website to the bot |
 | Bot | go-telegram/bot | Current with Telegram's API, no other dependencies |
-| Payments | Razorpay Go SDK, Telegram Stars | As decided |
+| Payments | Razorpay over plain HTTP, Telegram Stars | Their Go SDK returns untyped maps and cannot be cancelled, and we need eight calls |
 | Website | TypeScript, Next.js 16.5, React 19.3, Tailwind 4.3 | Standalone output runs in any container |
 | Components | Our own, on native dialogs and popovers, with TanStack Query for data | The browser supplies the accessible behaviour, so there is little to ship or update |
 | 3D | three.js | One hand-built character needs no scene library |
@@ -95,9 +95,20 @@ The Startup plan allows 5 speech requests at once. This is the tightest limit in
 | Cartesia keeps failing | A circuit breaker pauses new work for 30 seconds and shows a clear message |
 | Our Cartesia credits run low | Alerts at 70%, 85% and 95%; new sales pause |
 | Postgres is down | Everything stops with a clear error, and work continues where it left off |
-| A payment webhook repeats | Its ID is already stored, so nothing happens twice |
-| A payment webhook never arrives | An hourly check compares subscriptions with Razorpay |
+| A payment webhook repeats | Its ID is already stored, and each paid month counts once, so nothing happens twice |
+| A payment webhook never arrives, or arrives late | The worker asks Razorpay itself: every minute during a purchase, hourly while a payment is failing, and daily otherwise |
+| A monthly payment fails | The plan stays open while Razorpay tries for three more days, then closes here and at Razorpay |
+| Someone changes plans | The new one starts when it is paid, unused credits move along, and the old one is cancelled at Razorpay |
+| A payment is refunded in full, or a bank takes it back | The plan it paid for closes |
 | Telegram repeats an update | Its ID is remembered for a day |
+
+## Payments
+
+A webhook is only a reason to look. `core/billing.go` then asks Razorpay for the subscription and its invoices, and makes our records match. That check can run twice, late or out of order without harm, so the webhook, the page someone waits on after paying, and the regular check all use the same one.
+
+- Card numbers go straight from the browser to Razorpay. We keep ids, amounts and receipt links.
+- With `rzp_test_` keys, only workspaces marked as testers can buy (`PUT /admin/workspaces/{id}/tester`), because test cards are public and speech costs real money.
+- `CREDITS_FOR_SALE` is the selling guard: a plan shows as full once every customer together could use more than that in a month.
 
 ## Security and privacy
 

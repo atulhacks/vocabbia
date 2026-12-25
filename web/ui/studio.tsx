@@ -196,7 +196,11 @@ function Menu({ account }: { account: Account }) {
               Credits left <b>{number(me.credits.available)}</b>
             </span>
             <span className="bar" aria-hidden="true">
-              <i style={{ width: `${(me.credits.available / me.plan.monthly_credits) * 100}%` }} />
+              <i
+                style={{
+                  width: `${Math.min(100, (me.credits.available / me.plan.monthly_credits) * 100)}%`,
+                }}
+              />
             </span>
           </Link>
         )}

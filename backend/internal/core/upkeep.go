@@ -15,6 +15,8 @@ func (c *Core) Upkeep(ctx context.Context) error {
 	return errors.Join(
 		c.renewCodes(ctx),
 		c.queries.ExpireEndedSubscriptions(ctx, nil),
+		c.checkSubscriptions(ctx),
+		c.queries.ForgetOldEvents(ctx),
 		c.returnLostCredits(ctx),
 		c.queries.FailStuckVoices(ctx),
 		c.queries.ForgetOldRequests(ctx),

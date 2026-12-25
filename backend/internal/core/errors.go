@@ -36,6 +36,7 @@ const (
 	ProviderUnavailable Code = "provider_unavailable"
 	QueueFull           Code = "queue_full"
 	NotAvailableYet     Code = "not_available_yet"
+	SoldOut             Code = "sold_out"
 )
 
 // Statuses maps every code to its HTTP status.
@@ -63,6 +64,7 @@ var Statuses = map[Code]int{
 	ProviderUnavailable: http.StatusServiceUnavailable,
 	QueueFull:           http.StatusServiceUnavailable,
 	NotAvailableYet:     http.StatusServiceUnavailable,
+	SoldOut:             http.StatusConflict,
 }
 
 // Error is safe to show a customer.

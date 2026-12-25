@@ -22,6 +22,7 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/config"
 	"github.com/atulhacks/vocabbia/backend/internal/core"
 	"github.com/atulhacks/vocabbia/backend/internal/db"
+	"github.com/atulhacks/vocabbia/backend/internal/razorpay"
 	"github.com/atulhacks/vocabbia/backend/internal/signin"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
 	"github.com/atulhacks/vocabbia/backend/internal/web"
@@ -56,6 +57,8 @@ type Rules struct {
 	Slots       int           `env:"SPEECH_SLOTS" envDefault:"5"`
 	Patience    time.Duration `env:"SPEECH_PATIENCE" envDefault:"10s"`
 	Storage     storage.Settings
+	Razorpay    razorpay.Settings
+	ForSale     int64 `env:"CREDITS_FOR_SALE" envDefault:"1100000"` // Each month, all plans together.
 }
 
 func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core.Core, error) {
@@ -67,7 +70,9 @@ func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core
 	if err != nil {
 		return nil, nil, err
 	}
-	rules, err := core.New(log, pool, cartesia.New(r.CartesiaKey, r.CartesiaURL), store, core.Options{Slots: r.Slots, Patience: r.Patience})
+	rules, err := core.New(log, pool, cartesia.New(r.CartesiaKey, r.CartesiaURL), store, core.Options{
+		Slots: r.Slots, Patience: r.Patience, Till: razorpay.New(r.Razorpay), ForSale: r.ForSale,
+	})
 	if err != nil {
 		pool.Close()
 		return nil, nil, err
@@ -77,6 +82,9 @@ func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core
 	}
 	if store == nil {
 		log.Warn("no file storage is set up, so long scripts and replays are switched off")
+	}
+	if r.Razorpay.KeyID == "" {
+		log.Warn("RAZORPAY_KEY_ID is not set, so plans cannot be bought")
 	}
 	return pool, rules, nil
 }

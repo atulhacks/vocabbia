@@ -190,11 +190,13 @@ func (q *Queries) DueCodeSubscriptions(ctx context.Context) ([]DueCodeSubscripti
 
 const expireEndedSubscriptions = `-- name: ExpireEndedSubscriptions :exec
 UPDATE subscriptions SET status = 'expired', updated_at = now()
- WHERE status = 'active' AND current_period_end <= now()
-   AND (access_until IS NULL OR access_until <= now())
+ WHERE status = 'active'
+   AND (current_period_end <= now() AND (access_until IS NULL OR access_until <= now())
+        OR cancel_at_period_end AND paid_until <= now())
    AND ($1::uuid IS NULL OR workspace_id = $1)
 `
 
+// A cancelled one ends with the month that was paid for, without the extra days.
 func (q *Queries) ExpireEndedSubscriptions(ctx context.Context, workspaceID *uuid.UUID) error {
 	_, err := q.db.Exec(ctx, expireEndedSubscriptions, workspaceID)
 	return err
@@ -238,7 +240,7 @@ func (q *Queries) ForgetOldRequests(ctx context.Context) error {
 const getActivePlan = `-- name: GetActivePlan :one
 SELECT p.id, p.name, p.monthly_credits, p.max_voices, p.max_chars_per_request, p.max_concurrency,
        p.requests_per_minute, p.priority, coalesce((p.features->>'api')::boolean, false)::boolean AS api,
-       s.current_period_start::timestamptz AS period_start, s.current_period_end::timestamptz AS period_end
+       s.current_period_start::timestamptz AS period_start, coalesce(s.paid_until, s.current_period_end)::timestamptz AS period_end
   FROM subscriptions s JOIN plans p ON p.id = s.plan_id
  WHERE s.workspace_id = $1 AND s.status = 'active' AND s.current_period_end > now()
 `

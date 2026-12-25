@@ -57,6 +57,15 @@ func (w *removeVoice) Work(ctx context.Context, job *river.Job[core.RemoveVoice]
 	return w.rules.FinishDeletingVoice(ctx, job.Args.ProviderVoice)
 }
 
+type checkPayment struct {
+	river.WorkerDefaults[core.CheckPayment]
+	rules *core.Core
+}
+
+func (w *checkPayment) Work(ctx context.Context, job *river.Job[core.CheckPayment]) error {
+	return w.rules.CheckPayment(ctx, job.Args)
+}
+
 type upkeep struct{}
 
 func (upkeep) Kind() string { return "upkeep" }
@@ -103,6 +112,7 @@ func Run(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool, rules *core.
 	river.AddWorker(workers, &heartbeatWorker{queries: dbgen.New(pool)})
 	river.AddWorker(workers, &longSpeech{rules: rules})
 	river.AddWorker(workers, &removeVoice{rules: rules})
+	river.AddWorker(workers, &checkPayment{rules: rules})
 	river.AddWorker(workers, &upkeepWorker{rules: rules})
 	river.AddWorker(workers, &libraryWorker{rules: rules})
 

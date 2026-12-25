@@ -193,7 +193,7 @@ func startPeriod(ctx context.Context, q *dbgen.Queries, subscription uuid.UUID, 
 		ends = until
 	}
 	_, err := q.StartPeriod(ctx, dbgen.StartPeriodParams{
-		SubscriptionID: subscription, StartsAt: starts, EndsAt: ends,
+		SubscriptionID: subscription, StartsAt: starts, EndsAt: ends, Keep: false,
 		Reference: fmt.Sprintf("%s/%d", subscription, starts.Unix()),
 	})
 	return err

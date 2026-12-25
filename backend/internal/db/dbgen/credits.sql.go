@@ -71,7 +71,7 @@ func (q *Queries) SettleCredits(ctx context.Context, arg SettleCreditsParams) (b
 
 const startPeriod = `-- name: StartPeriod :one
 SELECT start_period($1::uuid, $2::timestamptz, $3::timestamptz,
-                    $4::text)::boolean
+                    $4::text, $5::boolean)::boolean
 `
 
 type StartPeriodParams struct {
@@ -79,6 +79,7 @@ type StartPeriodParams struct {
 	StartsAt       time.Time
 	EndsAt         time.Time
 	Reference      string
+	Keep           bool
 }
 
 // Starts a paid period. False means this payment or code was already counted.
@@ -88,6 +89,7 @@ func (q *Queries) StartPeriod(ctx context.Context, arg StartPeriodParams) (bool,
 		arg.StartsAt,
 		arg.EndsAt,
 		arg.Reference,
+		arg.Keep,
 	)
 	var column_1 bool
 	err := row.Scan(&column_1)

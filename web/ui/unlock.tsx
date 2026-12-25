@@ -1,10 +1,27 @@
 "use client";
 import { type FormEvent, useState } from "react";
 import { ask, say } from "@/lib/api";
+import type { Billing } from "@/lib/pay";
 import { Trouble } from "./parts";
+import { Plans } from "./plans";
 
-/** Turns an access code into a plan, then opens the studio. */
-export function Unlock() {
+const enter = () => location.assign("/welcome"); // A full load, so the server decides again whether to open.
+
+/** The two ways in: a plan, or an access code. */
+export function Unlock({ billing, email }: { billing: Billing; email?: string }) {
+  if (!billing.open) return <Code />;
+  return (
+    <>
+      <Plans billing={billing} email={email} done={enter} />
+      <details className="fold">
+        <summary>I have an access code</summary>
+        <Code />
+      </details>
+    </>
+  );
+}
+
+function Code() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -19,7 +36,7 @@ export function Unlock() {
         body: JSON.stringify({ code }),
         headers: { "Content-Type": "application/json" },
       });
-      location.assign("/welcome"); // A full load, so the server decides again whether to open.
+      enter();
     } catch (error) {
       setProblem(say(error));
       setBusy(false);
@@ -36,6 +53,7 @@ export function Unlock() {
           onChange={(e) => setCode(e.target.value)}
           placeholder="VOC-XXXX-XXXX-XXXX"
           autoCapitalize="characters"
+          autoCorrect="off"
           autoComplete="off"
           spellCheck={false}
           maxLength={40}

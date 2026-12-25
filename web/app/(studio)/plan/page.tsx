@@ -3,6 +3,6 @@ import { Plan } from "@/ui/screens/plan";
 
 export const metadata = { title: "Plan" };
 export default async function Page() {
-  await member();
-  return <Plan />;
+  const { email } = await member();
+  return <Plan email={email} />;
 }

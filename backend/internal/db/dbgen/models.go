@@ -146,6 +146,10 @@ type Payment struct {
 	Amount            int64
 	Status            string
 	CreatedAt         time.Time
+	Live              bool
+	Refunded          int64
+	ReceiptUrl        *string
+	PeriodEnd         *time.Time
 }
 
 type PaymentEvent struct {
@@ -172,13 +176,12 @@ type Plan struct {
 }
 
 type PlanPrice struct {
-	ID             uuid.UUID
-	PlanID         string
-	Provider       string
-	Currency       string
-	Amount         int64
-	ProviderPlanID *string
-	IsActive       bool
+	ID       uuid.UUID
+	PlanID   string
+	Provider string
+	Currency string
+	Amount   int64
+	IsActive bool
 }
 
 type PronunciationDict struct {
@@ -188,6 +191,12 @@ type PronunciationDict struct {
 	Name           string
 	Items          []byte
 	UpdatedAt      time.Time
+}
+
+type ProviderPlan struct {
+	PriceID        uuid.UUID
+	Live           bool
+	ProviderPlanID string
 }
 
 type ProviderUsageDaily struct {
@@ -230,6 +239,10 @@ type Subscription struct {
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
 	AccessUntil            *time.Time
+	PaidUntil              *time.Time
+	ProviderStatus         *string
+	Live                   bool
+	CheckedAt              *time.Time
 }
 
 type TelegramAccount struct {
@@ -329,6 +342,7 @@ type Workspace struct {
 	Status    string
 	Locale    string
 	CreatedAt time.Time
+	Tester    bool
 }
 
 type WorkspaceMember struct {

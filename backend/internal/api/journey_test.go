@@ -21,6 +21,7 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/cartesia/cartesiatest"
 	"github.com/atulhacks/vocabbia/backend/internal/core"
 	"github.com/atulhacks/vocabbia/backend/internal/dbtest"
+	"github.com/atulhacks/vocabbia/backend/internal/razorpay/razorpaytest"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
 	"github.com/atulhacks/vocabbia/backend/internal/worker"
 )
@@ -32,6 +33,7 @@ type world struct {
 	pool     *pgxpool.Pool
 	rules    *core.Core
 	provider *cartesiatest.Server
+	till     *razorpaytest.Server
 }
 
 func newWorld(t *testing.T) *world {
@@ -42,8 +44,9 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
+	till, money := razorpaytest.New(t)
 	log := slog.New(slog.DiscardHandler)
-	rules, err := core.New(log, pool, client, store, core.Options{Slots: 5, Patience: 3 * time.Second})
+	rules, err := core.New(log, pool, client, store, core.Options{Slots: 5, Patience: 3 * time.Second, Till: money, ForSale: 1_100_000})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +55,7 @@ func newWorld(t *testing.T) *world {
 	}
 	server := httptest.NewServer(New(log, healthy(), rules, Secrets{Internal: "internal", Admin: "admin", Anyone: true}))
 	t.Cleanup(server.Close)
-	return &world{t, server.URL, pool, rules, provider}
+	return &world{t, server.URL, pool, rules, provider, till}
 }
 
 func (w *world) work() {

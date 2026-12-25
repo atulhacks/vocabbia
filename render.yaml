@@ -76,6 +76,14 @@ projects:
                 sync: false # "Continue with Telegram". From @BotFather, typed in by hand.
               - key: TELEGRAM_CLIENT_SECRET
                 sync: false
+              - key: RAZORPAY_KEY_ID
+                sync: false # Payments. Keys that start with rzp_test_ never move real money.
+              - key: RAZORPAY_KEY_SECRET
+                sync: false
+              - key: RAZORPAY_WEBHOOK_SECRET
+                sync: false
+              - key: CREDITS_FOR_SALE
+                value: "1100000" # Each month, all plans together. Cartesia's Startup plan gives 1.35 million.
               # "Continue with Google" appears once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are added.
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
@@ -131,6 +139,16 @@ projects:
                   type: web
                   name: vocabbia-api
                   envVarKey: S3_SECRET_ACCESS_KEY
+              - key: RAZORPAY_KEY_ID
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: RAZORPAY_KEY_ID
+              - key: RAZORPAY_KEY_SECRET
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: RAZORPAY_KEY_SECRET
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
 

@@ -190,6 +190,9 @@
     align-items: center;
     font-weight: 700;
   }
+  .state:empty {
+    position: absolute; /* Ready to speak up, without holding a gap open. */
+  }
   .state svg {
     transform: translateY(-2px);
   }
@@ -609,6 +612,36 @@
     height: 22px;
     flex: none;
     margin-top: -4px;
+  }
+  .offer {
+    align-items: start;
+  }
+  .offer b,
+  .offer small {
+    display: block;
+  }
+  .offer small {
+    color: var(--color-quiet);
+    font-size: 15px;
+    font-weight: 400;
+  }
+  .offer:has(:disabled) {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  .offer .price {
+    text-align: end;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .fold > summary {
+    cursor: pointer;
+    font-weight: 600;
+    min-height: 44px;
+    align-content: center;
+  }
+  .fold[open] > summary {
+    margin-bottom: 12px;
   }
   .swatches {
     display: flex;

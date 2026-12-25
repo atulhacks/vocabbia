@@ -92,6 +92,8 @@ func New(log *slog.Logger, checks Checks, rules *core.Core, secrets Secrets) htt
 		registerInternal(api, rules, secrets)
 		registerPeople(api, rules, secrets)
 		registerAdmin(api, rules, secrets)
+		registerBilling(api, rules, secrets)
+		mux.HandleFunc("POST /webhooks/razorpay", paymentNotice(rules))
 	}
 
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

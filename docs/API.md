@@ -51,6 +51,7 @@ Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a mar
 - `/internal/workspaces`: create a workspace. Under `/{id}`: `/redeem` an access code, and create, list and revoke `/keys`. Checkout and Telegram links come later.
 - `/admin/access-codes`: create, list and revoke. This is how you give someone access without a payment. A code can last up to 366 days, and brings new credits every 30.
 - Later: `/admin/customers`, `/admin/plans`, `/admin/provider`, `/admin/reports`, `/admin/audit`.
+- `/internal/workspaces/{id}/billing`, `/checkout`: plans, payments and cancelling, for the website.
 - `/webhooks/razorpay`: signature checked against the raw body, saved, answered, then processed.
 
 ## Example
@@ -88,7 +89,7 @@ Every error has the same shape and says what to do next.
 | 402 | `no_active_plan`, `not_enough_credits` |
 | 403 | `missing_scope`, `plan_upgrade_required`, `consent_required`, `workspace_suspended` |
 | 404 | `not_found` (also for things in another workspace) |
-| 409 | `idempotency_conflict`, `voice_limit_reached`, `already_subscribed`, `too_late` |
+| 409 | `idempotency_conflict`, `voice_limit_reached`, `already_subscribed`, `too_late`, `sold_out` |
 | 429 | `rate_limited`, `too_many_at_once` |
 | 503 | `provider_unavailable`, `queue_full`, `not_available_yet` |
 
