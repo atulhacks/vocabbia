@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/atulhacks/vocabbia/backend/internal/cartesia"
 	"github.com/atulhacks/vocabbia/backend/internal/cartesia/cartesiatest"
@@ -80,5 +81,23 @@ func TestLibraryReadsEveryPage(t *testing.T) {
 	voices, err := client.Library(t.Context())
 	if err != nil || len(voices) != 2 {
 		t.Errorf("got %d voices, %v: want both that are not archived", len(voices), err)
+	}
+}
+
+func TestAccentsWaitUntilTheVoiceHasItsOwn(t *testing.T) {
+	cartesia.WaitForAccents(time.Millisecond)
+	server, client := cartesiatest.New(t)
+	server.ForgetAccents(3)
+	voice, err := client.TeachAccent(t.Context(), "mine", "indian-english", "british")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(voice.Accents) != 2 || voice.Accents[0].ID != "indian-english" || voice.Accents[1].ID != "british" {
+		t.Errorf("got %+v", voice.Accents)
+	}
+
+	server.ForgetAccents(99)
+	if _, err := client.TeachAccent(t.Context(), "other", "indian-english", "british"); !errors.Is(err, cartesia.ErrRejected) {
+		t.Errorf("it must give up in the end: %v", err)
 	}
 }

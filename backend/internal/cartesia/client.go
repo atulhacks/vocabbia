@@ -231,22 +231,48 @@ func (c *Client) GetVoice(ctx context.Context, id string) (*Voice, error) {
 	return &voice, c.json(ctx, http.MethodGet, "/voices/"+url.PathEscape(id), "", nil, &voice)
 }
 
+// accentWait is the first pause while Cartesia takes in a voice's own accent. Each next one is twice as long.
+var accentWait = time.Second
+
 // TeachAccent makes a copied voice native in one more accent. own is the accent it was made in,
 // which Cartesia needs to know first and does not always work out by itself.
+//
+// Cartesia can say the accent is not set for some seconds after it was, so it is set again and tried again.
 func (c *Client) TeachAccent(ctx context.Context, id, own, accent string) (*Voice, error) {
 	path := "/voices/" + url.PathEscape(id)
 	voice, err := c.GetVoice(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if len(voice.Accents) == 0 && own != "" {
-		body, _ := json.Marshal(map[string]string{"accent": own})
-		if err := c.json(ctx, http.MethodPatch, path, "application/json", body, voice); err != nil {
-			return nil, fmt.Errorf("setting its own accent %s: %w", own, err)
+	set := len(voice.Accents) > 0
+	for _, a := range voice.Accents {
+		if a.Native {
+			own = a.ID
 		}
 	}
-	body, _ := json.Marshal(map[string][]string{"accents": {accent}})
-	return voice, c.json(ctx, http.MethodPatch, path+"/accents", "application/json", body, voice)
+	mark, _ := json.Marshal(map[string]string{"accent": own})
+	teach, _ := json.Marshal(map[string][]string{"accents": {accent}})
+	wait := accentWait
+	for try := 1; ; try++ {
+		if !set && own != "" {
+			if err := c.json(ctx, http.MethodPatch, path, "application/json", mark, voice); err != nil {
+				return nil, fmt.Errorf("setting its own accent %s: %w", own, err)
+			}
+		}
+		err := c.json(ctx, http.MethodPatch, path+"/accents", "application/json", teach, voice)
+		if err == nil {
+			return voice, nil
+		}
+		if try == 5 || own == "" || !errors.Is(err, ErrRejected) || !strings.Contains(err.Error(), "Set the voice's accent") {
+			return nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(wait):
+		}
+		set, wait = false, wait*2
+	}
 }
 
 // Word is how to say something.

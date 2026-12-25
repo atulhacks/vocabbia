@@ -31,6 +31,7 @@ type Server struct {
 	asked    map[string]any             // the latest speech request
 	Words    map[string][]cartesia.Word // every list of pronunciations
 	accents  map[string][]cartesia.Accent
+	forgets  int // how many more times it says a voice has no accent of its own
 }
 
 // Asked is the latest speech request, as it was sent.
@@ -63,6 +64,9 @@ func (s *Server) FailNext(statuses ...int) { s.set(func() { s.fail = statuses })
 
 // CutOff breaks the connection halfway through every speech.
 func (s *Server) CutOff(on bool) { s.set(func() { s.cutOff = on }) }
+
+// ForgetAccents makes it say, that many times, that a voice has no accent of its own, as Cartesia can just after it was set.
+func (s *Server) ForgetAccents(times int) { s.set(func() { s.forgets = times }) }
 
 // Slow makes every speech take this long.
 func (s *Server) Slow(d time.Duration) { s.set(func() { s.delay = d }) }
@@ -159,9 +163,14 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			now = s.accents[id]
+			if teach && s.forgets > 0 {
+				s.forgets, now = s.forgets-1, nil
+				s.accents[id] = s.accents[id][:1]
+			}
 		})
 		if len(now) == 0 {
-			problem(w, http.StatusBadRequest, "") // It needs an accent of its own first.
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"message":"Set the voice's accent with PATCH /voices/{id} before adding new accents."}`))
 			return
 		}
 		_ = json.NewEncoder(w).Encode(cartesia.Voice{ID: id, Accents: now})
