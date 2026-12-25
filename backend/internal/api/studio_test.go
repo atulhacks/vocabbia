@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -170,7 +171,8 @@ func TestSigningInWithTelegram(t *testing.T) {
 	}
 	enter := func(code string, id int64, change map[string]any) reply {
 		claims = map[string]any{
-			"iss": "https://oauth.telegram.org", "aud": "777", "exp": time.Now().Add(time.Hour).Unix(), "sub": "1", "id": id, "name": "Ravi",
+			"iss": "https://oauth.telegram.org", "aud": "777", "exp": time.Now().Add(time.Hour).Unix(), "sub": "1234123412341234123",
+			"id": strconv.FormatInt(id, 10), "name": "Ravi", // The real Telegram sends the id as text.
 		}
 		for k, v := range change {
 			claims[k] = v
@@ -187,6 +189,10 @@ func TestSigningInWithTelegram(t *testing.T) {
 	w.get(enter("good", ravi, map[string]any{"name": "Ravi K"}), 200, &in)
 	if again := w.who(in.Token); again.WorkspaceID != first.WorkspaceID || again.Name != "Ravi K" {
 		t.Errorf("signing in again: %+v, first %+v", again, first)
+	}
+	w.get(enter("good", 0, map[string]any{"id": ravi, "aud": 777}), 200, &in) // Its guide shows a number.
+	if w.who(in.Token).WorkspaceID != first.WorkspaceID {
+		t.Error("an id sent as a number is someone else")
 	}
 	w.get(enter("good", ravi+1, nil), 200, &in)
 	if w.who(in.Token).WorkspaceID == first.WorkspaceID {
@@ -223,6 +229,7 @@ func TestSigningInWithTelegram(t *testing.T) {
 
 	w.want(enter("bad", ravi, nil), 401, "signed_out")
 	w.want(enter("good", 0, nil), 500, "internal_error")
+	w.want(enter("good", 0, map[string]any{"id": "ravi"}), 500, "internal_error")
 	w.want(enter("good", ravi, map[string]any{"aud": "another bot"}), 500, "internal_error")
 	w.want(enter("good", ravi, map[string]any{"iss": "https://accounts.google.com"}), 500, "internal_error")
 	w.want(enter("good", ravi, map[string]any{"exp": 1}), 500, "internal_error")

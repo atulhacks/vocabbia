@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -55,13 +56,14 @@ func (c Clients) WithTelegram(ctx context.Context, r Return) (Person, error) {
 	if err != nil {
 		return Person{}, err
 	}
-	if got.ID == 0 {
+	id := got.ID.number()
+	if id <= 0 {
 		return Person{}, errors.New("telegram did not say who this is")
 	}
 	if got.Name == "" {
 		got.Name = "Friend"
 	}
-	return Person{Telegram: got.ID, Name: got.Name, Picture: got.Picture}, nil
+	return Person{Telegram: id, Name: got.Name, Picture: got.Picture}, nil
 }
 
 // WithGoogle finishes a sign-in with Google.
@@ -76,19 +78,44 @@ func (c Clients) WithGoogle(ctx context.Context, r Return) (Person, error) {
 	if got.Name == "" {
 		got.Name, _, _ = strings.Cut(got.Email, "@")
 	}
-	return Person{Google: got.Subject, Name: got.Name, Email: got.Email, Picture: got.Picture}, nil
+	return Person{Google: string(got.Subject), Name: got.Name, Email: got.Email, Picture: got.Picture}, nil
 }
 
 type claims struct {
 	Issuer   string `json:"iss"`
-	Audience string `json:"aud"`
-	Expires  int64  `json:"exp"`
-	Subject  string `json:"sub"`
-	ID       int64  `json:"id"` // Telegram only
+	Audience either `json:"aud"`
+	Expires  either `json:"exp"`
+	Subject  either `json:"sub"`
+	ID       either `json:"id"` // Telegram only
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	Verified bool   `json:"email_verified"`
 	Picture  string `json:"picture"`
+}
+
+// either is a value that may arrive as text or as a number. Telegram's guide shows the id as a
+// number, but the real service sends text.
+type either string
+
+func (e *either) UnmarshalJSON(raw []byte) error {
+	if len(raw) > 0 && raw[0] == '"' {
+		return json.Unmarshal(raw, (*string)(e))
+	}
+	var number json.Number
+	if err := json.Unmarshal(raw, &number); err != nil {
+		return err
+	}
+	*e = either(number)
+	return nil
+}
+
+// number is zero when this is not a whole number.
+func (e either) number() int64 {
+	n, err := strconv.ParseInt(string(e), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return n
 }
 
 // finish trades the code. basic sends our secret in a header, as Telegram asks, and not in the form.
@@ -149,7 +176,7 @@ func (c Client) read(token string, issuers []string) (claims, error) {
 	if err := json.Unmarshal(raw, &got); err != nil {
 		return claims{}, err
 	}
-	if !slices.Contains(issuers, got.Issuer) || got.Audience != c.ID || time.Now().Unix() > got.Expires || got.Subject == "" {
+	if !slices.Contains(issuers, got.Issuer) || string(got.Audience) != c.ID || time.Now().Unix() > got.Expires.number() || got.Subject == "" {
 		return claims{}, errors.New("this identity is not for us, or is too old")
 	}
 	return got, nil
