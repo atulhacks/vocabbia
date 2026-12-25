@@ -110,7 +110,7 @@ export function Plans({
       {plan && billing.test && (
         <p className="hint">
           <b>Test mode: no real money is taken.</b> Pay with card 4718 6091 0820 4366, any future
-          date and any CVV.
+          date and any CVV, and tick “Save this card”.
         </p>
       )}
       <Trouble>{problem}</Trouble>
