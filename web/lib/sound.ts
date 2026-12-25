@@ -25,6 +25,7 @@ let spectrum: Uint8Array<ArrayBuffer> | undefined;
 let blobUrl: string | undefined;
 let finished: ((whole: boolean) => void) | undefined;
 let turn = 0;
+let rest: ReturnType<typeof setTimeout> | undefined;
 
 /**
  * Browsers only allow sound that begins with a tap. Speech arrives a moment after the tap, so every
@@ -46,6 +47,7 @@ export function unlock() {
     spectrum = new Uint8Array(analyser.frequencyBinCount);
     context.createMediaElementSource(audio).connect(analyser).connect(context.destination);
   }
+  clearTimeout(rest);
   void context?.resume();
   if (audio.paused && !state.id) {
     audio.src = SILENCE;
@@ -60,6 +62,9 @@ function done(whole: boolean) {
   const tell = finished;
   finished = undefined;
   set({ id: null, playing: false });
+  clearTimeout(rest);
+  // Or the browser keeps showing this tab as playing.
+  rest = setTimeout(() => !state.id && void context?.suspend(), 1000);
   tell?.(whole);
 }
 

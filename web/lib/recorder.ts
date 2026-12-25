@@ -21,6 +21,9 @@ export async function record(hear: (heard: Heard) => void): Promise<Recorder> {
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Problem("This browser can’t record. Choose a recording instead.", "microphone");
   stopSound();
+  // Safari refuses the microphone while sound is set to playback only, so this has to come first.
+  const session = (navigator as { audioSession?: { type: string } }).audioSession;
+  if (session) session.type = "play-and-record";
   let stream: MediaStream;
   try {
     // Clean-up that phones do for calls makes a copied voice sound thin, so it is switched off.
@@ -28,6 +31,7 @@ export async function record(hear: (heard: Heard) => void): Promise<Recorder> {
       audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true },
     });
   } catch (error) {
+    if (session) session.type = "playback";
     const name = (error as Error).name;
     throw new Problem(
       name === "NotAllowedError"
@@ -38,8 +42,6 @@ export async function record(hear: (heard: Heard) => void): Promise<Recorder> {
       "microphone",
     );
   }
-  const session = (navigator as { audioSession?: { type: string } }).audioSession;
-  if (session) session.type = "play-and-record";
   const context = new AudioContext();
   await context.resume();
   const analyser = context.createAnalyser();
