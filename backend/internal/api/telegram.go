@@ -117,7 +117,7 @@ func registerTelegram(api huma.API, rules *core.Core, secrets Secrets) {
 		if err != nil {
 			return nil, explain(ctx, err)
 		}
-		return answer(list[Voice]{Items: each(voices, func(v *dbgen.Voice) Voice { return showVoice(v, false) })}), nil
+		return answer(list[Voice]{Items: each(voices, func(v *dbgen.Voice) Voice { return showVoice(v, false, uuid.Nil) })}), nil
 	})
 
 	huma.Register(bot, huma.Operation{

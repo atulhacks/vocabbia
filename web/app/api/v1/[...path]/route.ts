@@ -5,6 +5,7 @@ const PASS_OUT = [
   "content-type",
   "content-length",
   "content-range",
+  "content-disposition",
   "accept-ranges",
   "last-modified",
   "cache-control",

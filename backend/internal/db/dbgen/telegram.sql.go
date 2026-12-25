@@ -69,7 +69,7 @@ func (q *Queries) FreshBill(ctx context.Context, arg FreshBillParams) (uuid.UUID
 }
 
 const getLibraryVoice = `-- name: GetLibraryVoice :one
-SELECT id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline FROM voices WHERE id = $1 AND kind = 'library' AND deleted_at IS NULL
+SELECT id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline, accents, country FROM voices WHERE id = $1 AND kind = 'library' AND deleted_at IS NULL
 `
 
 func (q *Queries) GetLibraryVoice(ctx context.Context, id uuid.UUID) (Voice, error) {
@@ -92,6 +92,8 @@ func (q *Queries) GetLibraryVoice(ctx context.Context, id uuid.UUID) (Voice, err
 		&i.Gender,
 		&i.Look,
 		&i.Tagline,
+		&i.Accents,
+		&i.Country,
 	)
 	return i, err
 }
@@ -178,7 +180,7 @@ func (q *Queries) LatestStarPayment(ctx context.Context, subscriptionID *uuid.UU
 }
 
 const listLibrary = `-- name: ListLibrary :many
-SELECT id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline FROM voices WHERE kind = 'library' AND deleted_at IS NULL AND status = 'ready' ORDER BY lower(name), id
+SELECT id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline, accents, country FROM voices WHERE kind = 'library' AND deleted_at IS NULL AND status = 'ready' ORDER BY lower(name), id
 `
 
 func (q *Queries) ListLibrary(ctx context.Context) ([]Voice, error) {
@@ -207,6 +209,8 @@ func (q *Queries) ListLibrary(ctx context.Context) ([]Voice, error) {
 			&i.Gender,
 			&i.Look,
 			&i.Tagline,
+			&i.Accents,
+			&i.Country,
 		); err != nil {
 			return nil, err
 		}

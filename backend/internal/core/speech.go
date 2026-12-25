@@ -18,6 +18,7 @@ import (
 
 	"github.com/atulhacks/vocabbia/backend/internal/cartesia"
 	"github.com/atulhacks/vocabbia/backend/internal/db/dbgen"
+	"github.com/atulhacks/vocabbia/backend/internal/language"
 )
 
 const (
@@ -28,7 +29,14 @@ const (
 )
 
 // Emotions we offer. They only work in English.
-var Emotions = []string{"neutral", "happy", "excited", "curious", "calm", "sympathetic", "surprised", "sad", "angry", "scared"}
+var Emotions = []string{
+	"neutral", "happy", "excited", "enthusiastic", "elated", "euphoric", "triumphant", "amazed", "surprised", "flirtatious",
+	"curious", "content", "peaceful", "serene", "calm", "grateful", "affectionate", "trust", "sympathetic", "anticipation",
+	"mysterious", "angry", "mad", "outraged", "frustrated", "agitated", "threatened", "disgusted", "contempt", "envious",
+	"sarcastic", "ironic", "sad", "dejected", "melancholic", "disappointed", "hurt", "guilty", "bored", "tired", "rejected",
+	"nostalgic", "wistful", "apologetic", "hesitant", "insecure", "confused", "resigned", "anxious", "panicked", "alarmed",
+	"scared", "proud", "confident", "distant", "skeptical", "contemplative", "determined",
+}
 
 // Speech is one thing to say. It is stored with the job, so its JSON names must not change.
 type Speech struct {
@@ -39,10 +47,16 @@ type Speech struct {
 	Speed    float64   `json:"speed"`
 	Volume   float64   `json:"volume"`
 	Emotion  string    `json:"emotion,omitempty"`
+	Model    string    `json:"model,omitempty"`
+	Plain    bool      `json:"plain,omitempty"`    // numbers and symbols as they are written
+	AsIs     bool      `json:"no_words,omitempty"` // without the workspace's own pronunciations
 }
 
-// Cost counts characters the way people do: one letter, one credit, whatever the alphabet.
-func Cost(text string) int64 { return int64(utf8.RuneCountInString(text)) }
+// Cost counts characters the way people do: one letter, one credit, whatever the alphabet. A whole
+// instruction, such as a pause, counts as one.
+func Cost(text string) int64 {
+	return int64(utf8.RuneCountInString(language.Tags.ReplaceAllString(text, "·")))
+}
 
 // ContentType is what a browser should be told about the audio.
 func ContentType(format string) string {
@@ -76,10 +90,14 @@ func (c *Core) check(ctx context.Context, caller *Caller, s *Speech, limit int) 
 	if err != nil {
 		return nil, err
 	}
-	if s.Language == "" {
-		s.Language = voice.Language
+	if s.Language == "" || s.Language == "auto" {
+		s.Language = language.Guess(s.Text, voice.Language)
 	}
-	if s.Emotion != "" && s.Language != "en" {
+	base, _, _ := strings.Cut(s.Language, "-")
+	if s.Model != "" && s.Model != "3.6" && (base == "or" || base == "ur") {
+		return nil, fail(InvalidRequest, "Only the newest model speaks this language. Leave model out, or choose 3.6.")
+	}
+	if s.Emotion != "" && base != "en" {
 		return nil, fail(InvalidRequest, "Emotions only work in English for now. Leave emotion out for other languages.")
 	}
 	return &voice, nil
@@ -244,7 +262,9 @@ func (c *Core) Speak(ctx context.Context, caller *Caller, s Speech, idempotency 
 	}
 	// Always done before the slot expires, so a stuck connection cannot lead to one too many.
 	limited, cancel := context.WithTimeout(ctx, slotLasts-30*time.Second)
-	body, err := c.ask(limited, voice.CreatedAt, said(s, *voice.ProviderVoiceID, s.Text, cartesia.Format(s.Format)))
+	saying := said(s, *voice.ProviderVoiceID, s.Text, cartesia.Format(s.Format))
+	saying.Dictionary = c.dictionary(ctx, caller.Workspace, s)
+	body, err := c.ask(limited, voice.CreatedAt, saying)
 	if err != nil {
 		if limited.Err() != nil && ctx.Err() == nil {
 			err = fmt.Errorf("%w: it took too long", cartesia.ErrUnavailable)
@@ -399,7 +419,7 @@ func (c *Core) save(ctx context.Context, workspace, job uuid.UUID, format string
 }
 
 func said(s Speech, voice, text string, format cartesia.Format) cartesia.Speech {
-	return cartesia.Speech{VoiceID: voice, Text: text, Language: s.Language, Format: format, Speed: s.Speed, Volume: s.Volume, Emotion: s.Emotion}
+	return cartesia.Speech{VoiceID: voice, Text: text, Language: s.Language, Format: format, Speed: s.Speed, Volume: s.Volume, Emotion: s.Emotion, Model: s.Model, Plain: s.Plain}
 }
 
 func title(text string) string {

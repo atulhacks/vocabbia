@@ -8,7 +8,9 @@ export interface Voice {
   description: string;
   language: string;
   gender?: string;
-  owner: "library" | "mine";
+  owner: "library" | "mine" | "shared";
+  country?: string;
+  accents: { id: string; locale: string; native: boolean }[];
   favourite: boolean;
   look?: string;
 }
@@ -22,6 +24,7 @@ export interface Job {
   progress?: { parts_done: number; parts_total: number };
   credits_used?: number;
   has_audio: boolean;
+  has_captions: boolean;
   error?: string;
   created_at: string;
 }
@@ -36,6 +39,8 @@ export interface Me {
     period_ends_at: string;
   };
   credits: { available: number; held: number };
+  since: string;
+  totals: { clips: number; characters: number; transcribed_seconds: number; voices: number };
 }
 export interface Page<T> {
   items: T[];
@@ -114,7 +119,8 @@ export interface VoiceQuery {
   search?: string;
   language?: string;
   gender?: string;
-  owner?: "" | "library" | "mine";
+  owner?: "" | "library" | "mine" | "shared";
+  accent?: string;
   favourites?: boolean;
   limit?: number;
 }
@@ -132,6 +138,27 @@ export const useVoices = (q: VoiceQuery) =>
     getNextPageParam: (page) => page.next_cursor || undefined,
     placeholderData: (previous) => previous,
   });
+
+export interface Accent {
+  id: string;
+  name: string;
+  language: string;
+  locale: string;
+}
+/** Accents that someone's own voice can learn. */
+export const useAccents = () =>
+  useQuery({
+    queryKey: ["accents"],
+    queryFn: async () => (await get<Page<Accent>>("/accents")).items,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+
+export interface Word {
+  text: string;
+  say: string;
+}
+export const useWords = () =>
+  useQuery({ queryKey: ["words"], queryFn: async () => (await get<Page<Word>>("/words")).items });
 
 export const useJobs = () =>
   useInfiniteQuery({

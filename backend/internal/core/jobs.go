@@ -209,9 +209,12 @@ func (c *Core) makeLongSpeech(ctx context.Context, job *dbgen.Job) error {
 			return err
 		}
 	}
+	words := c.dictionary(ctx, job.WorkspaceID, s)
 	parts := split(s.Text, partLength)
 	for i, part := range parts {
-		if err := c.part(ctx, job.WorkspaceID, own, file, voice.CreatedAt, said(s, *voice.ProviderVoiceID, part, format)); err != nil {
+		saying := said(s, *voice.ProviderVoiceID, part, format)
+		saying.Dictionary = words
+		if err := c.part(ctx, job.WorkspaceID, own, file, voice.CreatedAt, saying); err != nil {
 			return err
 		}
 		progress, err := json.Marshal(Progress{i + 1, len(parts)})
@@ -310,8 +313,18 @@ func split(text string, limit int) (parts []string) {
 
 func lastBreak(text []rune) int {
 	paragraph, sentence, word := 0, 0, 0
+	inside := false // an instruction such as <break time="1s"/>, which has to stay in one piece
 	for i := 1; i < len(text); i++ {
 		before, next := text[i-1], text[i]
+		if before == '<' && (unicode.IsLetter(next) || next == '/') {
+			inside = true
+		}
+		if inside {
+			inside = before != '>' && before != '\n'
+			if inside {
+				continue
+			}
+		}
 		switch {
 		case before == '\n':
 			paragraph = i

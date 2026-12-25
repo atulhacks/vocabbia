@@ -47,6 +47,7 @@ var Heard = append(slices.DeleteFunc(slices.Clone(Languages), func(l string) boo
 // VoiceFilter narrows a list of voices.
 type VoiceFilter struct {
 	Owner, Language, Gender, Search string
+	Country, Accent                 string // such as IN, and en-GB
 	Favourites                      bool
 	Cursor                          string
 	Size                            int32
@@ -55,7 +56,7 @@ type VoiceFilter struct {
 // Voices lists the library and the caller's own voices by name. next is empty on the last page.
 func (c *Core) Voices(ctx context.Context, caller *Caller, f VoiceFilter) (page []dbgen.ListVoicesRow, next string, err error) {
 	params := dbgen.ListVoicesParams{
-		WorkspaceID: caller.Workspace, Owner: f.Owner, Favourites: f.Favourites, Language: f.Language, Gender: f.Gender,
+		WorkspaceID: caller.Workspace, Owner: f.Owner, Favourites: f.Favourites, Language: f.Language, Gender: f.Gender, Country: f.Country, Accent: f.Accent,
 		Search: strings.TrimSpace(f.Search), PageSize: f.Size + 1,
 	}
 	if f.Cursor != "" {
@@ -111,7 +112,7 @@ func (c *Core) Preview(ctx context.Context, caller *Caller, id uuid.UUID) (io.Re
 	if err != nil {
 		return nil, "", err
 	}
-	if voice.WorkspaceID != nil {
+	if voice.WorkspaceID != nil { // A shared voice plays what this workspace made with it, never what its owner did.
 		asset, err := c.queries.LatestVoiceAudio(ctx, dbgen.LatestVoiceAudioParams{WorkspaceID: caller.Workspace, VoiceID: &id})
 		if missing(err) {
 			return nil, "", silent
@@ -268,9 +269,14 @@ func (c *Core) keep(ctx context.Context, workspace, voice uuid.UUID, kind string
 	return &id, err
 }
 
-// EditVoice changes the name, description or colours of one of the caller's voices.
-func (c *Core) EditVoice(ctx context.Context, caller *Caller, id uuid.UUID, name, description, look *string) (*dbgen.Voice, error) {
-	voice, err := c.queries.UpdateVoice(ctx, dbgen.UpdateVoiceParams{ID: id, WorkspaceID: &caller.Workspace, Name: name, Description: description, Look: look})
+// VoiceEdit is what to change about a voice. Nil leaves something as it is.
+type VoiceEdit struct{ Name, Description, Look, Gender, Tagline *string }
+
+// EditVoice changes one of the caller's voices.
+func (c *Core) EditVoice(ctx context.Context, caller *Caller, id uuid.UUID, e VoiceEdit) (*dbgen.Voice, error) {
+	voice, err := c.queries.UpdateVoice(ctx, dbgen.UpdateVoiceParams{
+		ID: id, WorkspaceID: &caller.Workspace, Name: e.Name, Description: e.Description, Look: e.Look, Gender: e.Gender, Tagline: e.Tagline,
+	})
 	if missing(err) {
 		return nil, fail(NotFound, "There is no such voice among your own voices.")
 	}
@@ -329,8 +335,13 @@ func (c *Core) RefreshLibrary(ctx context.Context) error {
 		listed := make([]string, 0, len(voices))
 		for _, v := range voices {
 			language, _, _ := strings.Cut(strings.ReplaceAll(v.Language, "_", "-"), "-")
+			accents, err := keptAccents(v.Accents)
+			if err != nil {
+				return err
+			}
 			if err := q.SaveLibraryVoice(ctx, dbgen.SaveLibraryVoiceParams{
 				ProviderVoiceID: v.ID, Name: v.Name, Tagline: v.Tagline, Description: v.Description, Language: language, Gender: v.Gender,
+				Accents: accents, Country: v.Country,
 			}); err != nil {
 				return err
 			}

@@ -26,6 +26,7 @@ function Listen() {
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [text, setText] = useState<string>();
+  const [timed, setTimed] = useState<string>(); // the job whose words have times
   const [over, setOver] = useState(false);
   const mic = useRef<Recorder>(undefined);
   const picker = useRef<HTMLInputElement>(null);
@@ -84,6 +85,7 @@ function Listen() {
     try {
       const job = (await (await send("POST", "/transcriptions", form)).json()) as Job;
       setText(job.text ?? "");
+      setTimed(job.has_captions ? job.id : undefined);
       void client.invalidateQueries({ queryKey: ["me"] });
       void client.invalidateQueries({ queryKey: ["jobs"] });
     } catch (error) {
@@ -243,6 +245,21 @@ function Listen() {
                     </>
                   )}
                 </div>
+                {text && timed && (
+                  <p className="hint">
+                    Subtitles for a video:{" "}
+                    {["srt", "vtt"].map((kind) => (
+                      <a
+                        key={kind}
+                        href={`/api/v1/jobs/${timed}/captions?format=${kind}`}
+                        download={`subtitles.${kind}`}
+                        className="mr-3 underline"
+                      >
+                        Download .{kind}
+                      </a>
+                    ))}
+                  </p>
+                )}
                 {text ? (
                   <p className="passage" dir="auto" lang={language}>
                     {text}

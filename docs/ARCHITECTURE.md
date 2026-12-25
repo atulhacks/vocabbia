@@ -55,6 +55,7 @@ backend/                 one Go program: vocabbia api | worker | bot | migrate
     core/                every rule: access, credits, speech, voices
     cartesia/            the only code that calls Cartesia
     audio/, storage/     checking recordings, keeping files
+    language/            which language a text is in
     razorpay/            payments on the website
 web/                     Next.js: marketing, studio, developer docs, admin
   app/                   pages, sign-in, and the proxy to the API

@@ -194,6 +194,8 @@ func (s *Server) do(c Call, sound []byte) (result any, problem string) {
 		return m.sent, ""
 	case "getFile":
 		return map[string]any{"file_id": c.Values["file_id"], "file_path": c.Values["file_id"]}, ""
+	case "getMe":
+		return map[string]any{"id": 1, "is_bot": true, "first_name": "Bia", "username": "pretend_bot"}, ""
 	case "createInvoiceLink":
 		return "https://t.me/$" + c.Values["payload"], ""
 	}
@@ -202,12 +204,12 @@ func (s *Server) do(c Call, sound []byte) (result any, problem string) {
 
 // checkHTML refuses what Telegram would: tags that are left open or unknown.
 func checkHTML(text string) string {
-	for _, tag := range []string{"b", "i"} {
+	for _, tag := range []string{"b", "i", "code"} {
 		if strings.Count(text, "<"+tag+">") != strings.Count(text, "</"+tag+">") {
 			return "can't parse entities: " + text
 		}
 	}
-	rest := strings.NewReplacer("<b>", "", "</b>", "", "<i>", "", "</i>", "").Replace(text)
+	rest := strings.NewReplacer("<b>", "", "</b>", "", "<i>", "", "</i>", "", "<code>", "", "</code>", "").Replace(text)
 	if strings.ContainsAny(rest, "<>") {
 		return "can't parse entities: " + text
 	}
@@ -353,7 +355,8 @@ func (p *Person) Sees() *Message {
 func (p *Person) Reads(words string) *Message {
 	p.s.t.Helper()
 	m := p.Sees()
-	if !strings.Contains(html.UnescapeString(m.Text), words) {
+	seen := html.UnescapeString(m.Text)
+	if !strings.Contains(seen, words) && !strings.Contains(strings.NewReplacer("<b>", "", "</b>", "").Replace(seen), words) {
 		p.s.t.Fatalf("%s sees %q, want %q", p.Name, m.Text, words)
 	}
 	return m

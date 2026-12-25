@@ -1,8 +1,8 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useState } from "react";
-import { say, send, useVoices, type Voice, type VoiceQuery } from "@/lib/api";
-import { languageName, spoken } from "@/lib/languages";
+import { say, send, useAccents, useVoices, type Voice, type VoiceQuery } from "@/lib/api";
+import { languageName, placeName, spoken } from "@/lib/languages";
 import { look, lookOf } from "@/lib/looks";
 import { toggle, useSound } from "@/lib/sound";
 import { Portrait } from "./bia";
@@ -14,7 +14,15 @@ export const genderName = (gender?: string) =>
   gender === "masculine" ? "Male" : gender === "feminine" ? "Female" : gender ? "Neutral" : "";
 /** What a voice is like, in a few words. */
 export const about = (v: Voice) =>
-  v.owner === "mine" ? v.description || "Your voice" : v.tagline || v.description;
+  v.owner === "library"
+    ? v.tagline || v.description
+    : v.description || (v.owner === "mine" ? "Your voice" : "Shared with you");
+
+/** What it speaks, with where it is from when that is known. */
+export const from = (v: Voice) => {
+  const home = v.accents.find((a) => a.native)?.locale;
+  return home ? placeName(home) : languageName(v.language);
+};
 
 /** The voice's picture, which plays its sample when pressed. */
 export function Hear({ voice }: { voice: Voice }) {
@@ -67,6 +75,7 @@ export function Save({ voice }: { voice: Voice }) {
 const TABS: [string, VoiceQuery][] = [
   ["Explore", { owner: "library" }],
   ["My voices", { owner: "mine" }],
+  ["Shared with me", { owner: "shared" }],
   ["Saved", { favourites: true }],
 ];
 
@@ -87,18 +96,25 @@ export function Browse({
   const [search, setSearch] = useState("");
   const [language, setLanguage] = useState("");
   const [gender, setGender] = useState("");
+  const [accent, setAccent] = useState("");
+  const places = [
+    ...new Set(
+      (useAccents().data ?? []).filter((a) => a.language === language).map((a) => a.locale),
+    ),
+  ];
   useEffect(() => {
     const wait = setTimeout(() => setSearch(typed.trim()), 250);
     return () => clearTimeout(wait);
   }, [typed]);
-  const list = useVoices({ ...TABS[tab]?.[1], search, language, gender, limit: 40 });
+  const list = useVoices({ ...TABS[tab]?.[1], search, language, gender, accent, limit: 40 });
   const voices = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const filtered = !!(search || language || gender);
+  const filtered = !!(search || language || gender || accent);
   const clear = () => {
     setTyped("");
     setSearch("");
     setLanguage("");
     setGender("");
+    setAccent("");
   };
 
   return (
@@ -120,7 +136,10 @@ export function Browse({
             className="field"
             aria-label="Language"
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
+            onChange={(e) => {
+              setLanguage(e.target.value);
+              setAccent("");
+            }}
           >
             <option value="">Any language</option>
             {spoken.map((l) => (
@@ -129,6 +148,21 @@ export function Browse({
               </option>
             ))}
           </select>
+          {places.length > 1 && (
+            <select
+              className="field"
+              aria-label="Accent"
+              value={accent}
+              onChange={(e) => setAccent(e.target.value)}
+            >
+              <option value="">Any accent</option>
+              {places.map((p) => (
+                <option key={p} value={p}>
+                  {placeName(p)}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             className="field"
             aria-label="Gender"
@@ -166,10 +200,10 @@ export function Browse({
                   <b>{v.name}</b> <small>{about(v)}</small>
                 </span>
                 <small className="md:hidden">
-                  {[languageName(v.language), genderName(v.gender)].filter(Boolean).join(", ")}
+                  {[from(v), genderName(v.gender)].filter(Boolean).join(", ")}
                 </small>
               </button>
-              <span className="side-note">{languageName(v.language)}</span>
+              <span className="side-note">{from(v)}</span>
               <span className="side-note extra">{genderName(v.gender)}</span>
               {v.owner === "library" && <Save voice={v} />}
             </div>
@@ -190,6 +224,10 @@ export function Browse({
       ) : tab === 1 ? (
         <Empty title="No voices of your own yet" action={empty}>
           Upload or record ten seconds of talking to make one.
+        </Empty>
+      ) : tab === 2 ? (
+        <Empty title="No shared voices yet" face={look("night")}>
+          When someone sends you a link to their voice, it appears here.
         </Empty>
       ) : (
         <Empty title="Nothing saved yet" face={look("rose")}>

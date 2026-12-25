@@ -300,6 +300,8 @@ type Voice struct {
 	Gender          string
 	Look            string
 	Tagline         string
+	Accents         []byte
+	Country         string
 }
 
 type VoiceConsent struct {
@@ -319,6 +321,18 @@ type VoiceConsent struct {
 type VoiceFavourite struct {
 	WorkspaceID uuid.UUID
 	VoiceID     uuid.UUID
+}
+
+type VoiceGuest struct {
+	WorkspaceID uuid.UUID
+	VoiceID     uuid.UUID
+	CreatedAt   time.Time
+}
+
+type VoiceShare struct {
+	VoiceID   uuid.UUID
+	Code      string
+	CreatedAt time.Time
 }
 
 type WebhookDelivery struct {

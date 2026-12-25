@@ -12,6 +12,7 @@ import (
 
 	"github.com/atulhacks/vocabbia/backend/internal/bot"
 	"github.com/atulhacks/vocabbia/backend/internal/bot/bottest"
+	"github.com/atulhacks/vocabbia/backend/internal/language"
 )
 
 func TestRunsWithoutAToken(t *testing.T) {
@@ -107,7 +108,14 @@ func TestNoLanguageIsMissingWords(t *testing.T) {
 				if b.String() == "" || blanks(a.String()) != blanks(b.String()) {
 					t.Errorf("%s: %s is %q, and in English %q", code, name, b, a)
 				}
-			case reflect.Map, reflect.Slice:
+			case reflect.Map, reflect.Slice, reflect.Array:
+				if a.Kind() == reflect.Array {
+					for i := range b.Len() {
+						if b.Index(i).String() == "" {
+							t.Errorf("%s: %s misses number %d", code, name, i)
+						}
+					}
+				}
 				if a.Len() == 0 || a.Len() != b.Len() {
 					t.Errorf("%s: %s has %d parts, and in English %d", code, name, b.Len(), a.Len())
 				}
@@ -124,7 +132,7 @@ func TestGuessesTheLanguage(t *testing.T) {
 		{"Hello there", "hi", "en"}, {"नमस्ते", "en", "hi"}, {"नमस्कार", "mr", "mr"}, {"Hola amigo", "es", "es"},
 		{"12345", "ta", "ta"}, {"کیسے ہیں", "en", "ur"}, {"مرحبا", "en", "ar"}, {"こんにちは世界", "en", "ja"}, {"Hello नमस्ते", "en", "hi"},
 	} {
-		if got := bot.Guess(c.text, c.own); got != c.want {
+		if got := language.Guess(c.text, c.own); got != c.want {
 			t.Errorf("%q with a voice in %s: %s, want %s", c.text, c.own, got, c.want)
 		}
 	}

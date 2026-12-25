@@ -24,6 +24,8 @@ type library struct {
 	voices  []voice
 	fresh   time.Time
 	samples map[string]string // Telegram's own id of a sample that was sent before
+
+	username string // of the bot
 }
 
 func (l *library) all(ctx context.Context, api *client) ([]voice, error) {
@@ -70,7 +72,7 @@ func only(voices []voice, language string) (some []voice) {
 func search(voices []voice, words string) (some []voice) {
 	wanted := strings.Fields(strings.ToLower(words))
 	for _, v := range voices {
-		about := strings.ToLower(v.Name + " " + v.Tagline + " " + languageName(v.Language))
+		about := strings.ToLower(v.Name + " " + v.Tagline + " " + v.Description + " " + v.Gender + " " + languageName(v.Language))
 		if !slices.ContainsFunc(wanted, func(w string) bool { return !strings.Contains(about, w) }) {
 			some = append(some, v)
 		}
@@ -80,20 +82,26 @@ func search(voices []voice, words string) (some []voice) {
 
 const perPage = 6
 
-// view is one page of voices: a for all, m for their own, f for favourites or s for a search, then
-// a language, then the page. It travels inside buttons as a.hi.2
+// view is one page of voices: a for all, m for their own, x for shared ones, f for favourites or s
+// for a search, then a language, the page, and w or m for women's or men's voices. It travels inside
+// buttons as a.hi.2.w
 type view struct {
 	kind, language string
 	page           int
+	gender         string
 }
 
 func readView(text string) view {
-	parts := strings.SplitN(text+"..", ".", 4)
+	parts := strings.SplitN(text+"...", ".", 5)
 	n, _ := strconv.Atoi(parts[2])
-	return view{parts[0], parts[1], max(0, n)}
+	return view{parts[0], parts[1], max(0, n), parts[3]}
 }
 
-func (v view) String() string { return fmt.Sprintf("%s.%s.%d", v.kind, v.language, v.page) }
+func (v view) String() string {
+	return fmt.Sprintf("%s.%s.%d.%s", v.kind, v.language, v.page, v.gender)
+}
+
+var genders = map[string]string{"w": "feminine", "m": "masculine"}
 
 func (g *guest) voices(where string) {
 	if g.plan == nil {
@@ -111,6 +119,9 @@ func (g *guest) voices(where string) {
 	case "m":
 		title = g.w.YourVoices
 		found, err = g.api.voices(g.ctx, g.place, url.Values{"owner": {"mine"}})
+	case "x":
+		title = g.w.SharedVoices
+		found, err = g.api.voices(g.ctx, g.place, url.Values{"owner": {"shared"}})
 	case "f":
 		title = g.w.YourFavourites
 		found, err = g.api.voices(g.ctx, g.place, url.Values{"favourites": {"true"}})
@@ -119,7 +130,7 @@ func (g *guest) voices(where string) {
 		if found, err = g.library.all(g.ctx, g.api); err == nil {
 			var mine []voice
 			mine, err = g.api.voices(g.ctx, g.place, url.Values{"owner": {"mine"}})
-			found = search(append(mine, found...), g.mem.Search)
+			found = search(slices.Concat(mine, found), g.mem.Search)
 		}
 	default:
 		at.kind = "a"
@@ -133,45 +144,80 @@ func (g *guest) voices(where string) {
 		return
 	}
 
+	if wanted := genders[at.gender]; wanted != "" {
+		found = slices.DeleteFunc(slices.Clone(found), func(v voice) bool { return v.Gender != wanted })
+	}
+
 	mark := func(kind, name string) button {
 		if at.kind == kind {
 			name = "• " + name + " •"
 		}
-		return press(name, "list:"+kind+"."+at.language+".0")
+		return press(name, view{kind, at.language, 0, at.gender}.list())
 	}
-	rows := [][]button{row(mark("a", g.w.TabAll), mark("m", g.w.TabMine), mark("f", g.w.TabFavourites))}
+	rows := [][]button{row(mark("a", g.w.TabAll), mark("m", g.w.TabMine), mark("x", g.w.TabShared), mark("f", g.w.TabFavourites))}
 	pages := max(1, (len(found)+perPage-1)/perPage)
 	at.page = min(at.page, pages-1)
 	shown := found[at.page*perPage : min(len(found), (at.page+1)*perPage)]
-	for i := 0; i < len(shown); i += 2 {
-		var line []button
-		for _, v := range shown[i:min(len(shown), i+2)] {
-			name := v.Name
-			if g.mem.Voice != nil && g.mem.Voice.ID == v.ID {
-				name = "✅ " + name
-			}
-			line = append(line, press(cut(name, 30), "voice:"+short(v.ID)+":"+at.String()))
+	about := ""
+	for _, v := range shown {
+		name := v.Name
+		if g.mem.Voice != nil && g.mem.Voice.ID == v.ID {
+			name = "✅ " + name
 		}
-		rows = append(rows, line)
+		about += "\n\n<b>" + safeHTML(name) + "</b>"
+		if v.Tagline != "" {
+			about += ", " + safeHTML(v.Tagline)
+		}
+		about += "\n" + g.facts(v)
+		rows = append(rows, row(press(cut(name, 30), "voice:"+short(v.ID)+":"+at.String()), press("▶️ "+cut(v.Name, 18), "hear:"+short(v.ID))))
 	}
 	if pages > 1 { // The first page follows the last, so both arrows always work.
 		before, after := at, at
 		before.page, after.page = (at.page+pages-1)%pages, (at.page+1)%pages
-		rows = append(rows, row(press("◀", "list:"+before.String()), press(fmt.Sprintf("%d/%d", at.page+1, pages), "list:"+at.String()), press("▶", "list:"+after.String())))
+		rows = append(rows, row(press("◀", before.list()), press(fmt.Sprintf("%d/%d", at.page+1, pages), at.list()), press("▶", after.list())))
 	}
 	switch {
 	case len(found) > 0:
-		title += "\n" + g.w.TapVoice
+		title += "\n" + g.w.TapVoice + about
 	case at.kind == "m":
 		title += "\n" + g.w.NoOwnVoices
 		rows = append(rows, row(main(press(g.w.Clone, "clone"))))
+	case at.kind == "x":
+		title += "\n" + g.w.NoShared
 	case at.kind == "f":
 		title += "\n" + g.w.NoFavourites
 	default:
 		title += "\n" + g.w.NoneFound
 	}
-	rows = append(rows, row(press(g.w.Search, "search"), press(g.w.Language, "langs:0")), row(g.w.home()))
+	next := map[string]string{"": "w", "w": "m", "m": ""}[at.gender]
+	who := map[string]string{"": g.w.Everyone, "w": g.w.Women, "m": g.w.Men}[at.gender]
+	rows = append(rows, row(press(g.w.Search, "search"), press(g.w.Language, "langs:0"), press(who, view{at.kind, at.language, 0, next}.list())), row(g.w.home()))
 	g.show(title, rows...)
+}
+
+func (v view) list() string { return "list:" + v.String() }
+
+// facts is one line about a voice: who it sounds like, where it is from and what it speaks.
+func (g *guest) facts(v voice) string {
+	var all []string
+	if who := map[string]string{"feminine": g.w.Women, "masculine": g.w.Men, "gender_neutral": g.w.Neutral}[v.Gender]; who != "" {
+		all = append(all, who)
+	}
+	from := languageName(v.Language)
+	if v.Country != "" {
+		from = flag(v.Country) + " " + from
+	}
+	all = append(all, from)
+	if more := len(v.Accents) - 1; more > 0 {
+		all = append(all, fmt.Sprintf(g.w.MoreAccents, more))
+	}
+	return strings.Join(all, ", ")
+}
+
+// small is what the bot keeps about a chosen voice. The rest is asked for when it is needed.
+func small(v voice) *voice {
+	v.Description, v.Tagline = "", ""
+	return &v
 }
 
 // languagePage is a page of languages, eight at a time.
@@ -219,18 +265,45 @@ func (g *guest) voiceCard(id, from string) {
 		return
 	}
 	from = readView(from).String()
-	text := "<b>" + safeHTML(v.Name) + "</b>\n"
+	text := "🎭 <b>" + safeHTML(v.Name) + "</b>"
 	if v.Tagline != "" {
-		text += safeHTML(v.Tagline) + "\n"
+		text += "\n" + safeHTML(v.Tagline)
 	}
-	text += languageName(v.Language)
+	if v.Description != "" {
+		text += "\n\n" + safeHTML(cut(v.Description, 400))
+	}
+	text += "\n\n" + g.facts(v)
+	if len(v.Accents) > 0 {
+		var native, others []string
+		for _, a := range v.Accents {
+			if a.Native {
+				native = append(native, place(a.Locale))
+			} else {
+				others = append(others, place(a.Locale))
+			}
+		}
+		text += "\n" + g.w.OwnAccent + ": " + strings.Join(native, ", ")
+		if len(others) > 0 {
+			text += "\n" + g.w.AlsoSpeaks + ": " + strings.Join(others, ", ")
+		}
+	}
+	switch v.Owner {
+	case "mine":
+		text += "\n" + fmt.Sprintf(g.w.MadeOn, g.w.day(v.Created))
+	case "shared":
+		text += "\n" + g.w.SharedWithYou
+	}
 	star := press(g.w.Favourite, "star:"+id+":"+from)
 	if v.Favourite {
 		star = press(g.w.Unfavourite, "unstar:"+id+":"+from)
 	}
 	rows := [][]button{row(main(press(g.w.UseVoice, "use:"+id))), row(press(g.w.Listen, "hear:"+id), star)}
-	if v.Owner == "mine" {
-		rows = append(rows, row(press(g.w.Rename, "rename:"+id), press(g.w.Delete, "delete:"+id+":"+from)))
+	switch v.Owner {
+	case "mine":
+		rows = append(rows, row(press(g.w.Share, "share:"+id), press(g.w.Accents, "accents:"+id+":0")),
+			row(press(g.w.Rename, "rename:"+id), press(g.w.Delete, "delete:"+id+":"+from)))
+	case "shared":
+		rows = append(rows, row(press(g.w.Leave, "leave:"+id)))
 	}
 	g.show(text, append(rows, row(press(g.w.Back, "list:"+from), g.w.home()))...)
 }
@@ -256,7 +329,7 @@ func (g *guest) sample(v *voice, rows [][]button) bool {
 		}
 	}
 	path, workspace := "/internal/library/"+v.ID+"/sample", ""
-	if v.Owner == "mine" {
+	if v.Owner == "mine" || v.Owner == "shared" {
 		path, workspace = "/v1/voices/"+v.ID+"/sample", g.place
 	}
 	s, err := g.api.sound(g.ctx, http.MethodGet, path, workspace, nil)
@@ -282,7 +355,7 @@ func (g *guest) sample(v *voice, rows [][]button) bool {
 		}
 		return false
 	}
-	if v.Owner != "mine" && sent.Voice != nil {
+	if v.Owner == "library" && sent.Voice != nil {
 		g.library.keepSample(v.ID, sent.Voice.FileID)
 	}
 	return true
@@ -302,7 +375,7 @@ func (g *guest) use(id string) {
 	if !ok {
 		return
 	}
-	g.mem.Voice = &v
+	g.mem.Voice = small(v)
 	g.keep()
 	g.voiceReady(fmt.Sprintf(g.w.Using, safeHTML(v.Name)))
 }
@@ -339,10 +412,18 @@ func (g *guest) renameVoice(id, name string) {
 		return
 	}
 	if g.mem.Voice != nil && g.mem.Voice.ID == v.ID {
-		g.mem.Voice = &v
+		g.mem.Voice = small(v)
 	}
 	g.stopWaiting()
-	g.voiceCard(id, "m..0")
+	g.keep()
+	g.voiceCard(id, "m")
+}
+
+func (g *guest) forgetVoice(id string) {
+	if g.mem.Voice != nil && g.mem.Voice.ID == id {
+		g.mem.Voice = nil
+		g.keep()
+	}
 }
 
 func (g *guest) askDelete(id, from string) {
@@ -359,9 +440,6 @@ func (g *guest) deleteVoice(id string) {
 		g.failed(err)
 		return
 	}
-	if g.mem.Voice != nil && g.mem.Voice.ID == voice {
-		g.mem.Voice = nil
-		g.keep()
-	}
+	g.forgetVoice(voice)
 	g.show(g.w.Deleted, row(press(g.w.MyVoices, "list:m..0"), g.w.home()))
 }

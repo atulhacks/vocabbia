@@ -394,7 +394,8 @@ func TestNothingOpensWithoutAPlan(t *testing.T) {
 				continue
 			}
 			tried++
-			at := strings.NewReplacer("{id}", publicID("voice", uuid.New())).Replace(path)
+			w.sql("DELETE FROM request_counts") // There are more operations than someone may try in a minute.
+			at := strings.NewReplacer("{id}", publicID("voice", uuid.New()), "{accent}", "british", "{code}", "ABC").Replace(path)
 			for name, r := range map[string]reply{
 				"new":   w.as(stranger, strings.ToUpper(method), at, nil),
 				"ended": w.as(ended, strings.ToUpper(method), at, nil),

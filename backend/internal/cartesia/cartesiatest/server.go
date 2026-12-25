@@ -4,6 +4,7 @@ package cartesiatest
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,14 +28,29 @@ type Server struct {
 	running  int
 	Busiest  int // the most requests at the same moment
 	language string
+	asked    map[string]any             // the latest speech request
+	Words    map[string][]cartesia.Word // every list of pronunciations
+	accents  map[string][]cartesia.Accent
+}
+
+// Asked is the latest speech request, as it was sent.
+func (s *Server) Asked() (asked map[string]any) {
+	s.set(func() { asked = s.asked })
+	return asked
 }
 
 // New returns the pretend server and a client that talks to it.
 func New(t *testing.T) (*Server, *cartesia.Client) {
 	t.Helper()
-	s := &Server{Voices: []cartesia.Voice{
-		{ID: "lib-asha", Name: "Asha", Tagline: "Warm guide", Language: "hi", Gender: "feminine", Status: "active", Access: "public"},
-		{ID: "lib-dev", Name: "Dev", Description: "Deep and calm", Language: "en", Gender: "masculine", Status: "active", Access: "public"},
+	s := &Server{Words: map[string][]cartesia.Word{}, accents: map[string][]cartesia.Accent{}, Voices: []cartesia.Voice{
+		{
+			ID: "lib-asha", Name: "Asha", Tagline: "Warm guide", Language: "hi", Gender: "feminine", Status: "active", Access: "public", Country: "IN",
+			Accents: []cartesia.Accent{{ID: "standard-hindi", Locale: "hi-IN", Native: true}, {ID: "indian-english", Locale: "en-IN"}},
+		},
+		{
+			ID: "lib-dev", Name: "Dev", Description: "Deep and calm", Language: "en", Gender: "masculine", Status: "active", Access: "public", Country: "GB",
+			Accents: []cartesia.Accent{{ID: "british", Locale: "en-GB", Native: true}},
+		},
 		{ID: "lib-old", Name: "Old", Language: "en", Status: "archived", Access: "public"},
 	}}
 	server := httptest.NewServer(http.HandlerFunc(s.serve))
@@ -97,6 +113,58 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		var id string
 		s.set(func() { s.Cloned++; id = fmt.Sprintf("clone-%d", s.Cloned) })
 		_ = json.NewEncoder(w).Encode(cartesia.Voice{ID: id, Name: r.FormValue("name"), IsOwner: true})
+	case r.URL.Path == "/accents" && r.URL.Query().Get("is_localizable") == "true":
+		_ = json.NewEncoder(w).Encode(map[string]any{"accents": []cartesia.AccentOption{
+			{ID: "british", Name: "British English", Language: "en", Locale: "en-GB"},
+			{ID: "indian-english", Name: "Indian English", Language: "en", Locale: "en-IN"},
+			{ID: "parisian", Name: "Parisian French", Language: "fr", Locale: "fr-FR"},
+		}})
+	case strings.HasPrefix(r.URL.Path, "/pronunciation-dicts/") && (r.Method == http.MethodPost || r.Method == http.MethodPatch):
+		id := strings.TrimPrefix(r.URL.Path, "/pronunciation-dicts/")
+		var sent struct {
+			Name  string          `json:"name"`
+			Items []cartesia.Word `json:"items"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&sent)
+		known := true
+		s.set(func() {
+			if id == "" {
+				id = fmt.Sprintf("pdict-%d", len(s.Words)+1)
+			} else {
+				_, known = s.Words[id]
+			}
+			if known {
+				s.Words[id] = sent.Items
+			}
+		})
+		if !known || sent.Name == "" {
+			problem(w, http.StatusNotFound, "")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "items": sent.Items})
+	case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/voices/"):
+		id, teach := strings.CutSuffix(strings.TrimPrefix(r.URL.Path, "/voices/"), "/accents")
+		var sent struct {
+			Accent  string   `json:"accent"`
+			Accents []string `json:"accents"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&sent)
+		var now []cartesia.Accent
+		s.set(func() {
+			if !teach {
+				s.accents[id] = []cartesia.Accent{{ID: sent.Accent, Locale: "xx-XX", Native: true}}
+			} else if len(s.accents[id]) > 0 {
+				for _, a := range sent.Accents {
+					s.accents[id] = append(s.accents[id], cartesia.Accent{ID: a, Locale: a})
+				}
+			}
+			now = s.accents[id]
+		})
+		if len(now) == 0 {
+			problem(w, http.StatusBadRequest, "") // It needs an accent of its own first.
+			return
+		}
+		_ = json.NewEncoder(w).Encode(cartesia.Voice{ID: id, Accents: now})
 	case r.Method == http.MethodDelete && strings.HasPrefix(r.URL.Path, "/voices/"):
 		s.set(func() { s.Deleted = append(s.Deleted, strings.TrimPrefix(r.URL.Path, "/voices/")) })
 		w.WriteHeader(http.StatusNoContent)
@@ -107,13 +175,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_ = file.Close()
-		_ = json.NewEncoder(w).Encode(map[string]any{"type": "transcript", "text": " Heard in " + r.FormValue("language") + ". "})
+		_ = json.NewEncoder(w).Encode(map[string]any{"type": "transcript", "text": " Heard in " + r.FormValue("language") + ". ", "words": []cartesia.Heard{
+			{Word: "Heard", Start: 0.1, End: 0.5}, {Word: "in", Start: 0.5, End: 0.7}, {Word: r.FormValue("language") + ".", Start: 0.7, End: 1.25}, {Word: "Bye", Start: 3, End: 3.5},
+		}})
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/samples/"):
 		w.Header().Set("Content-Type", "audio/wav")
 		_, _ = w.Write(Audio(strings.TrimPrefix(r.URL.Path, "/samples/")))
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/voices/"):
 		id := strings.TrimPrefix(r.URL.Path, "/voices/")
 		voice := map[string]any{"id": id}
+		s.set(func() { voice["accents"] = append([]cartesia.Accent{}, s.accents[id]...) })
 		if id == "lib-asha" && r.URL.Query().Get("expand[]") == "preview_file_url" { // The others have no sample.
 			voice["preview_file_url"] = "http://" + r.Host + "/samples/" + id
 		}
@@ -133,7 +204,10 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 		Language   string            `json:"language"`
 		Output     map[string]any    `json:"output_format"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Transcript == "" ||
+	raw, _ := io.ReadAll(r.Body)
+	asked := map[string]any{}
+	_ = json.Unmarshal(raw, &asked)
+	if err := json.Unmarshal(raw, &request); err != nil || request.Transcript == "" ||
 		request.Model == "" || request.Voice["id"] == "" || request.Output["container"] == nil {
 		problem(w, http.StatusBadRequest, "")
 		return
@@ -142,7 +216,7 @@ func (s *Server) speak(w http.ResponseWriter, r *http.Request) {
 	var delay time.Duration
 	s.set(func() {
 		s.Spoken = append(s.Spoken, request.Transcript)
-		s.language = request.Language
+		s.language, s.asked = request.Language, asked
 		cut, delay = s.cutOff, s.delay
 		s.running++
 		s.Busiest = max(s.Busiest, s.running)

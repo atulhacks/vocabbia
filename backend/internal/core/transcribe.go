@@ -21,7 +21,8 @@ const LongestRecording = 15 * time.Minute
 
 // Transcript is what was heard in a recording.
 type Transcript struct {
-	Text string `json:"text"`
+	Text  string           `json:"text"`
+	Words []cartesia.Heard `json:"words,omitempty"`
 }
 
 // Transcribe turns a recording into text. It costs one credit for each second that has begun. The
@@ -47,14 +48,14 @@ func (c *Core) Transcribe(ctx context.Context, caller *Caller, recording []byte,
 	if err != nil {
 		return nil, err
 	}
-	text, err := c.provider.Transcribe(ctx, "recording."+info.Extension, language, recording)
+	text, words, err := c.provider.Transcribe(ctx, "recording."+info.Extension, language, recording)
 	if errors.Is(err, cartesia.ErrRejected) {
 		err = cartesia.ErrAudio
 	}
 	if err != nil {
 		return nil, c.giveBack(ctx, id, err)
 	}
-	return c.keepTranscript(ctx, caller, id, cost, Transcript{strings.TrimSpace(text)})
+	return c.keepTranscript(ctx, caller, id, cost, Transcript{strings.TrimSpace(text), words})
 }
 
 func (c *Core) keepTranscript(ctx context.Context, caller *Caller, id uuid.UUID, cost int64, heard Transcript) (*dbgen.Job, error) {

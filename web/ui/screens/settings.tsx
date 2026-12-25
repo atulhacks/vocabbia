@@ -1,7 +1,17 @@
 "use client";
+import Link from "next/link";
+import { useMe } from "@/lib/api";
+import { number } from "@/lib/languages";
 import { type Account, Photo, Themes, View } from "../studio";
+import { day } from "./plan";
+
+const minutes = (seconds: number) => {
+  const n = Math.ceil(seconds / 60);
+  return n === 1 ? "1 minute" : `${number(n)} minutes`;
+};
 
 export function Settings({ account }: { account: Account }) {
+  const { data: me } = useMe();
   return (
     <View title="Settings">
       <div className="work">
@@ -20,6 +30,33 @@ export function Settings({ account }: { account: Account }) {
                   </p>
                 </div>
               </div>
+              {me && (
+                <dl className="facts">
+                  <dt>Member since</dt>
+                  <dd>{day(me.since)}</dd>
+                  {me.plan && (
+                    <>
+                      <dt>Plan</dt>
+                      <dd>
+                        {me.plan.name}, {number(me.credits.available)} credits left.{" "}
+                        <Link href="/plan" className="underline">
+                          Manage
+                        </Link>
+                      </dd>
+                      <dt>Your voices</dt>
+                      <dd>
+                        {number(me.totals.voices)} of {number(me.plan.max_voices)}
+                      </dd>
+                    </>
+                  )}
+                  <dt>Clips made</dt>
+                  <dd>
+                    {number(me.totals.clips)}, with {number(me.totals.characters)} characters
+                  </dd>
+                  <dt>Transcribed</dt>
+                  <dd>{minutes(me.totals.transcribed_seconds)}</dd>
+                </dl>
+              )}
             </div>
           </section>
           <section className="grid gap-3">

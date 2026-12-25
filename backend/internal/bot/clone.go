@@ -163,7 +163,7 @@ func (g *guest) makeClone(name string) {
 		g.failed(err)
 		return
 	}
-	g.mem.Voice = &v
+	g.mem.Voice = small(v)
 	g.keep()
-	g.change(g.message.ID, fmt.Sprintf(g.w.CloneReady, safeHTML(v.Name))+"\n"+g.w.SendWords, row(press(g.w.MyVoices, "list:m..0"), g.w.home()))
+	g.change(g.message.ID, fmt.Sprintf(g.w.CloneReady, safeHTML(v.Name))+"\n"+g.w.SendWords, row(press(g.w.Sample, "sample"), press(g.w.Share, "share:"+short(v.ID))), row(press(g.w.MyVoices, "list:m"), g.w.home()))
 }

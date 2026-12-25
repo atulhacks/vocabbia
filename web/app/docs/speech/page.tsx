@@ -43,16 +43,26 @@ export default async function Page() {
       <Block name="A request with everything">{`{
   "voice_id": "VOICE_ID",
   "text": "We won! I can't believe it!",
-  "language": "en",
+  "language": "en-GB",
+  "model": "3.6",
   "format": "wav",
   "speed": 1.1,
   "volume": 1,
-  "emotion": "excited"
+  "emotion": "excited",
+  "normalize": true,
+  "use_words": true
 }`}</Block>
       <ul>
         <li>
-          <code>language</code>: two letters, such as <code>hi</code>. Left out, the voice speaks
-          its own language, so set it when your text is in another one.
+          <code>language</code>: left out, it is worked out from your text, and Hindi written in
+          English letters is recognised too. Set two letters, such as <code>hi</code>, to be sure.
+          Add a country, such as <code>en-GB</code>, for an accent that the{" "}
+          <Link href="/docs/voices">voice</Link> has.
+        </li>
+        <li>
+          <code>model</code>: <code>3.6</code> is the newest and the most natural, and speaks all 44
+          languages. <code>3.5</code> and <code>3</code> sound a little different, and don’t speak
+          Odia or Urdu.
         </li>
         <li>
           <code>speed</code>: from 0.6 to 1.5, where 1 is normal.
@@ -61,13 +71,55 @@ export default async function Page() {
           <code>volume</code>: from 0.5 to 2, where 1 is normal.
         </li>
         <li>
-          <code>emotion</code>: neutral, happy, excited, curious, calm, sympathetic, surprised, sad,
-          angry or scared. It only works in English.
+          <code>emotion</code>: one of 58, such as happy, calm or sarcastic. They only work in
+          English. The <Link href="/docs/reference">reference</Link> lists them all.
+        </li>
+        <li>
+          <code>normalize</code>: says “₹1,499” and “25/12” as words. Set it to false to leave them
+          as they are.
+        </li>
+        <li>
+          <code>use_words</code>: uses your own{" "}
+          <Link href="/docs/pronunciation">pronunciations</Link>.
         </li>
         <li>
           <code>format</code>: <code>mp3</code> or <code>wav</code>.
         </li>
       </ul>
+
+      <h2 id="moments">Pause, laugh and spell</h2>
+      <p>Put these inside your text, where they should happen.</p>
+      <div className="wide">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Write</th>
+              <th scope="col">You hear</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[
+              ['<break time="1s"/>', "One second of silence. 500ms works too, up to 30s"],
+              ["[laughter]", "A laugh"],
+              ["<spell>AB12</spell>", "Letters and numbers one by one"],
+              ['<speed ratio="0.8"/>', "Slower from here on. 0.6 to 1.5"],
+              ['<volume ratio="1.5"/>', "Louder from here on. 0.5 to 2"],
+              ['<emotion value="sad"/>', "A new feeling from here on, in English"],
+            ].map(([write, hear]) => (
+              <tr key={write}>
+                <td>
+                  <code>{write}</code>
+                </td>
+                <td>{hear}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Something in angle brackets costs one credit, however long it is. <code>[laughter]</code>{" "}
+        costs its ten characters.
+      </p>
 
       <h2>Play it while it is made</h2>
       <p>

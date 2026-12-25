@@ -25,24 +25,32 @@ func parseID(kind, id string) (uuid.UUID, error) {
 
 // Voice is a voice as customers see it. The provider's own id is never shown.
 type Voice struct {
-	ID          string    `json:"id" example:"voice_0198c5b2-7f0e-7c11-9f4b-3a1f0a6b2c3d"`
-	Name        string    `json:"name"`
-	Tagline     string    `json:"tagline,omitempty" example:"Friendly guide"`
-	Description string    `json:"description"`
-	Language    string    `json:"language" example:"hi"`
-	Gender      string    `json:"gender,omitempty"`
-	Owner       string    `json:"owner" enum:"library,mine"`
-	Favourite   bool      `json:"favourite"`
-	Look        string    `json:"look,omitempty" doc:"The colours the owner chose in the studio."`
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string        `json:"id" example:"voice_0198c5b2-7f0e-7c11-9f4b-3a1f0a6b2c3d"`
+	Name        string        `json:"name"`
+	Tagline     string        `json:"tagline,omitempty" example:"Friendly guide"`
+	Description string        `json:"description"`
+	Language    string        `json:"language" example:"hi"`
+	Gender      string        `json:"gender,omitempty"`
+	Owner       string        `json:"owner" enum:"library,mine,shared" doc:"Shared is someone else's own voice, added from a link."`
+	Country     string        `json:"country,omitempty" example:"IN"`
+	Accents     []core.Accent `json:"accents" nullable:"false" doc:"How it can speak. A native accent is how the voice sounds by itself."`
+	Favourite   bool          `json:"favourite"`
+	Look        string        `json:"look,omitempty" doc:"The colours the owner chose in the studio."`
+	CreatedAt   time.Time     `json:"created_at"`
 }
 
-func showVoice(v *dbgen.Voice, favourite bool) Voice {
+func showVoice(v *dbgen.Voice, favourite bool, viewer uuid.UUID) Voice {
 	owner := "library"
 	if v.WorkspaceID != nil {
-		owner = "mine"
+		if owner = "shared"; *v.WorkspaceID == viewer {
+			owner = "mine"
+		}
 	}
-	return Voice{publicID("voice", v.ID), v.Name, v.Tagline, v.Description, v.Language, v.Gender, owner, favourite, v.Look, v.CreatedAt}
+	accents := []core.Accent{}
+	_ = json.Unmarshal(v.Accents, &accents)
+	return Voice{
+		publicID("voice", v.ID), v.Name, v.Tagline, v.Description, v.Language, v.Gender, owner, v.Country, accents, favourite, v.Look, v.CreatedAt,
+	}
 }
 
 // Job is one piece of work.
@@ -56,6 +64,7 @@ type Job struct {
 	Progress    *core.Progress `json:"progress,omitempty"`
 	CreditsUsed *int64         `json:"credits_used,omitempty"`
 	HasAudio    bool           `json:"has_audio"`
+	HasCaptions bool           `json:"has_captions"`
 	Error       string         `json:"error,omitempty" doc:"An error code, when the job failed."`
 	CreatedAt   time.Time      `json:"created_at"`
 	FinishedAt  *time.Time     `json:"finished_at,omitempty"`
@@ -80,6 +89,7 @@ func showJob(j *dbgen.Job, whole bool) Job {
 		var heard core.Transcript
 		if j.Kind == "transcription" && json.Unmarshal(j.Result, &heard) == nil {
 			job.Text = heard.Text
+			job.HasCaptions = len(heard.Words) > 0
 		}
 	}
 	if len(j.Result) > 0 {

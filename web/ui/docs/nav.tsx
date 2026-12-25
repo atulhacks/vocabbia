@@ -7,6 +7,7 @@ const PAGES = [
   ["/docs", "Quickstart"],
   ["/docs/speech", "Speech"],
   ["/docs/voices", "Voices"],
+  ["/docs/pronunciation", "Pronunciation"],
   ["/docs/transcription", "Transcription"],
   ["/docs/webhooks", "Webhooks"],
   ["/docs/errors", "Errors and limits"],

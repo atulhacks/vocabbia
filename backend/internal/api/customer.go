@@ -22,13 +22,16 @@ import (
 
 // Speech is what to say and how.
 type Speech struct {
-	VoiceID  string   `json:"voice_id" example:"voice_0198c5b2-7f0e-7c11-9f4b-3a1f0a6b2c3d"`
-	Text     string   `json:"text" minLength:"1" doc:"One credit per character."`
-	Language string   `json:"language,omitempty" doc:"Two letters, such as hi. Left out, the voice's own language is used."`
-	Format   string   `json:"format,omitempty" enum:"mp3,wav" default:"mp3"`
-	Speed    *float64 `json:"speed,omitempty" minimum:"0.6" maximum:"1.5" doc:"1 is normal."`
-	Volume   *float64 `json:"volume,omitempty" minimum:"0.5" maximum:"2" doc:"1 is normal."`
-	Emotion  string   `json:"emotion,omitempty" enum:"neutral,happy,excited,curious,calm,sympathetic,surprised,sad,angry,scared" doc:"English only."`
+	VoiceID   string   `json:"voice_id" example:"voice_0198c5b2-7f0e-7c11-9f4b-3a1f0a6b2c3d"`
+	Text      string   `json:"text" minLength:"1" doc:"One credit per character."`
+	Language  string   `json:"language,omitempty" doc:"Two letters, such as hi, or with a country, such as en-GB. Left out or auto, it is worked out from the text."`
+	Format    string   `json:"format,omitempty" enum:"mp3,wav" default:"mp3"`
+	Speed     *float64 `json:"speed,omitempty" minimum:"0.6" maximum:"1.5" doc:"1 is normal."`
+	Volume    *float64 `json:"volume,omitempty" minimum:"0.5" maximum:"2" doc:"1 is normal."`
+	Emotion   string   `json:"emotion,omitempty" enum:"neutral,happy,excited,enthusiastic,elated,euphoric,triumphant,amazed,surprised,flirtatious,curious,content,peaceful,serene,calm,grateful,affectionate,trust,sympathetic,anticipation,mysterious,angry,mad,outraged,frustrated,agitated,threatened,disgusted,contempt,envious,sarcastic,ironic,sad,dejected,melancholic,disappointed,hurt,guilty,bored,tired,rejected,nostalgic,wistful,apologetic,hesitant,insecure,confused,resigned,anxious,panicked,alarmed,scared,proud,confident,distant,skeptical,contemplative,determined" doc:"English only."`
+	Model     string   `json:"model,omitempty" enum:"3.6,3.5,3" default:"3.6" doc:"3.6 is the newest and knows the most languages."`
+	Normalize *bool    `json:"normalize,omitempty" doc:"True unless you say otherwise: numbers, dates and symbols are said as words."`
+	Words     *bool    `json:"use_words,omitempty" doc:"True unless you say otherwise: your own pronunciations are used."`
 }
 
 type speechInput struct {
@@ -41,10 +44,13 @@ func (s *speechInput) read() (core.Speech, error) {
 	if err != nil {
 		return core.Speech{}, err
 	}
-	if s.Body.Language != "" && !slices.Contains(core.Languages, s.Body.Language) {
+	base, country, _ := strings.Cut(s.Body.Language, "-")
+	if base != "" && base != "auto" && (!slices.Contains(core.Languages, base) || len(country) > 4) {
 		return core.Speech{}, &core.Error{Code: core.InvalidRequest, Message: "This language is not supported.", Details: map[string]any{"supported": core.Languages}}
 	}
-	speech := core.Speech{Voice: voice, Text: s.Body.Text, Language: s.Body.Language, Format: "mp3", Speed: 1, Volume: 1, Emotion: s.Body.Emotion}
+	speech := core.Speech{Voice: voice, Text: s.Body.Text, Language: s.Body.Language, Format: "mp3", Speed: 1, Volume: 1, Emotion: s.Body.Emotion, Model: s.Body.Model}
+	speech.Plain = s.Body.Normalize != nil && !*s.Body.Normalize
+	speech.AsIs = s.Body.Words != nil && !*s.Body.Words
 	if s.Body.Format != "" {
 		speech.Format = s.Body.Format
 	}
@@ -65,6 +71,13 @@ type Me struct {
 		Available int64 `json:"available"`
 		Held      int64 `json:"held" doc:"Set aside for work in progress."`
 	} `json:"credits"`
+	Since  time.Time `json:"since" doc:"When this workspace began."`
+	Totals struct {
+		Clips      int64 `json:"clips"`
+		Characters int64 `json:"characters"`
+		Seconds    int64 `json:"transcribed_seconds"`
+		Voices     int32 `json:"voices" doc:"Your own, right now."`
+	} `json:"totals"`
 }
 
 // Plan is what someone pays for.
@@ -270,6 +283,8 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 	})
 
 	registerVoices(v1, rules)
+	registerWords(v1, rules)
+	registerSharing(v1, rules)
 
 	huma.Register(v1, huma.Operation{
 		OperationID: "me", Method: http.MethodGet, Path: "/me", Tags: []string{"Account"}, Summary: "See your plan and credits", Metadata: open(core.UsageRead),
@@ -283,6 +298,12 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 		if me.Plan = showPlan(who.Plan); me.Plan == nil {
 			me.Credits.Available = 0 // Credits only work together with a plan.
 		}
+		made, err := rules.Totals(ctx, who)
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		me.Since = made.CreatedAt
+		me.Totals.Clips, me.Totals.Characters, me.Totals.Seconds, me.Totals.Voices = made.Clips, made.Characters, made.Seconds, made.Voices
 		return answer(me), nil
 	})
 
@@ -321,18 +342,20 @@ func registerVoices(v1 huma.API, rules *core.Core) {
 		Search     string `query:"search" maxLength:"100"`
 		Language   string `query:"language" maxLength:"5" example:"hi"`
 		Gender     string `query:"gender" enum:"masculine,feminine,gender_neutral"`
-		Owner      string `query:"owner" enum:"library,mine" doc:"Left out, both are listed."`
+		Owner      string `query:"owner" enum:"library,mine,shared" doc:"Left out, all are listed."`
+		Country    string `query:"country" maxLength:"2" example:"IN" doc:"Where the voice is from."`
+		Accent     string `query:"accent" maxLength:"12" example:"en-GB" doc:"Only voices that can speak like this."`
 		Favourites bool   `query:"favourites" doc:"Only the voices you marked."`
 		Cursor     string `query:"cursor" maxLength:"600"`
 		Limit      int32  `query:"limit" minimum:"1" maximum:"100" default:"20"`
 	}) (*body[list[Voice]], error) {
 		voices, next, err := rules.Voices(ctx, caller(ctx), core.VoiceFilter{
-			Owner: in.Owner, Language: in.Language, Gender: in.Gender, Search: in.Search, Favourites: in.Favourites, Cursor: in.Cursor, Size: in.Limit,
+			Owner: in.Owner, Language: in.Language, Gender: in.Gender, Search: in.Search, Favourites: in.Favourites, Country: strings.ToUpper(in.Country), Accent: in.Accent, Cursor: in.Cursor, Size: in.Limit,
 		})
 		if err != nil {
 			return nil, explain(ctx, err)
 		}
-		return answer(list[Voice]{each(voices, func(v *dbgen.ListVoicesRow) Voice { return showVoice(&v.Voice, v.Favourite) }), next}), nil
+		return answer(list[Voice]{each(voices, func(v *dbgen.ListVoicesRow) Voice { return showVoice(&v.Voice, v.Favourite, caller(ctx).Workspace) }), next}), nil
 	})
 
 	huma.Register(v1, huma.Operation{
@@ -408,7 +431,7 @@ func registerVoices(v1 huma.API, rules *core.Core) {
 		if err != nil {
 			return nil, explain(ctx, err)
 		}
-		return answer(showVoice(voice, false)), nil
+		return answer(showVoice(voice, false, caller(ctx).Workspace)), nil
 	})
 
 	huma.Register(v1, huma.Operation{
@@ -419,10 +442,12 @@ func registerVoices(v1 huma.API, rules *core.Core) {
 			Name        *string `json:"name,omitempty" minLength:"1" maxLength:"60"`
 			Description *string `json:"description,omitempty" maxLength:"300"`
 			Look        *string `json:"look,omitempty" maxLength:"20" pattern:"^[a-z0-9-]*$"`
+			Gender      *string `json:"gender,omitempty" enum:"masculine,feminine,gender_neutral"`
+			Tagline     *string `json:"tagline,omitempty" maxLength:"32" doc:"A few words, such as Friendly guide."`
 		}
 	}) (*body[Voice], error) {
 		return oneVoice(ctx, in.ID, func(id uuid.UUID) (*dbgen.Voice, error) {
-			return rules.EditVoice(ctx, caller(ctx), id, in.Body.Name, in.Body.Description, in.Body.Look)
+			return rules.EditVoice(ctx, caller(ctx), id, core.VoiceEdit(in.Body))
 		}, rules)
 	})
 
@@ -453,7 +478,7 @@ func oneVoice(ctx context.Context, public string, do func(uuid.UUID) (*dbgen.Voi
 	if err != nil {
 		return nil, explain(ctx, err)
 	}
-	return answer(showVoice(voice, favourite)), nil
+	return answer(showVoice(voice, favourite, caller(ctx).Workspace)), nil
 }
 
 func readFile(file huma.FormFile) ([]byte, error) {

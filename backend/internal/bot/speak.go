@@ -28,26 +28,42 @@ func (g *guest) home() {
 			row(press(g.w.HelpButton, "help"), press(g.w.OtherWords, "words")))
 		return
 	}
+	if g.mem.Shared != "" { // They have a plan now, so here is the voice that was waiting for them.
+		g.offered(g.mem.Shared)
+		return
+	}
 	speaking := g.w.NoVoice
 	if g.mem.Voice != nil {
 		speaking = safeHTML(g.mem.Voice.Name)
 	}
 	g.show(fmt.Sprintf(g.w.Home, safeHTML(g.first), speaking, g.manner(), number(g.credits)),
-		row(press(g.w.Voices, "list:a..0"), press(g.w.Clone, "clone")),
-		row(press(g.w.History, "past"), press(g.w.PlanButton, "plan")),
-		row(press(g.w.HelpButton, "help"), press(g.w.OtherWords, "words")))
+		row(press(g.w.Voices, "list:a..0"), press(g.w.StyleButton, "style")),
+		row(press(g.w.Clone, "clone"), press(g.w.Words, "dict:0")),
+		row(press(g.w.History, "past"), press(g.w.ProfileButton, "profile")),
+		row(press(g.w.PlanButton, "plan"), press(g.w.HelpButton, "help")),
+		row(press(g.w.OtherWords, "words")))
 }
 
 // manner describes a speed and feeling that are not the usual ones.
 func (g *guest) manner() string {
 	text := ""
-	for _, s := range speeds {
-		if s.value == g.mem.Speed && s.value != 1 {
-			text += ", " + strings.ToLower(g.w.Speeds[s.key])
+	if g.mem.Speed != 1 {
+		name := "⏩ " + times(g.mem.Speed)
+		for _, s := range speeds {
+			if s.value == g.mem.Speed {
+				name = strings.ToLower(g.w.Speeds[s.key])
+			}
 		}
+		text += ", " + name
+	}
+	if g.mem.Volume != 1 {
+		text += ", 🔊 " + times(g.mem.Volume)
 	}
 	if g.mem.Feeling != "" {
 		text += ", " + strings.ToLower(g.w.Feelings[g.mem.Feeling])
+	}
+	if g.mem.Talk != "" {
+		text += ", " + place(g.mem.Talk)
 	}
 	return text
 }
@@ -58,7 +74,12 @@ func (g *guest) asked(text string) {
 		g.home()
 		return
 	}
-	if n := utf8.RuneCountInString(text); n > askFrom {
+	text = g.readable(text)
+	if text == "" {
+		g.say(g.w.NothingToRead, row(press(g.w.StyleButton, "style"), g.w.home()))
+		return
+	}
+	if n := worth(text); n > askFrom {
 		g.reply(g.message.ID, fmt.Sprintf(g.w.LongText, number(int64(n)), number(g.credits)),
 			row(main(press(g.w.GoAhead, "go")), press(g.w.NoThanks, "home")))
 		return
@@ -74,7 +95,7 @@ func (g *guest) confirmed() {
 		return
 	}
 	g.show(g.w.Working)
-	if g.speak(asked.Text, fmt.Sprintf("tg-%d-%d", g.id, asked.ID), asked.ID) {
+	if g.speak(g.readable(asked.Text), fmt.Sprintf("tg-%d-%d", g.id, asked.ID), asked.ID) {
 		g.forget(g.message.ID)
 	} else {
 		g.show(g.w.DidNotWork, row(main(press(g.w.TryAgain, "go")), g.w.home()))
@@ -104,7 +125,7 @@ func (g *guest) chosen() (*voice, error) {
 	if len(mine) == 0 {
 		return nil, &problem{Status: 404, Code: "not_found"}
 	}
-	g.mem.Voice = &mine[0]
+	g.mem.Voice = small(mine[0])
 	return g.mem.Voice, nil
 }
 
@@ -116,10 +137,7 @@ func (g *guest) speak(text, key string, to int) bool {
 		g.failed(err)
 		return false
 	}
-	ask := speech{VoiceID: v.ID, Text: text, Language: guess(text, v.Language), Speed: g.mem.Speed}
-	if ask.Language == "en" { // Feelings only work in English.
-		ask.Emotion = g.mem.Feeling
-	}
+	ask := g.request(v, text)
 	var made *sound
 	for tries := 0; ; tries++ {
 		made, err = g.api.sound(g.ctx, "POST", "/v1/speech", g.place, ask, "Idempotency-Key", key)
@@ -143,10 +161,14 @@ func (g *guest) speak(text, key string, to int) bool {
 		g.failed(err)
 		return false
 	}
-	cost := int64(utf8.RuneCountInString(strings.TrimSpace(text)))
+	cost := int64(worth(strings.TrimSpace(text)))
 	caption := fmt.Sprintf(g.w.Said, safeHTML(v.Name)+g.said(ask), number(cost))
 	id := short(made.job)
-	if !g.sendVoice(made, caption, to, g.under(id)) {
+	if g.mem.AsFile {
+		if !g.sendFile(made, cut(text, 60), caption, g.under(id)) {
+			return false
+		}
+	} else if !g.sendVoice(made, caption, to, g.under(id)) {
 		return false
 	}
 	g.mem.Last = made.job
@@ -165,8 +187,9 @@ func (g *guest) said(s speech) string {
 // under is what can be done with something that was just said.
 func (g *guest) under(job string) [][]button {
 	return [][]button{
-		row(press(g.w.OtherVoice, "list:a..0"), press(g.w.Speed, "speed:"+job)),
-		row(press(g.w.Feeling, "feel:"+job), press(g.w.File, "file:"+job)),
+		row(press(g.w.Again, "say:"+job), press(g.w.OtherVoice, "list:a..0")),
+		row(press(g.w.Speed, "speed:"+job), press(g.w.Feeling, "feel:"+job)),
+		row(press(g.w.StyleButton, "style"), press(g.w.File, "file:"+job)),
 		row(g.w.home()),
 	}
 }
@@ -248,11 +271,7 @@ func (g *guest) chooseFeeling(id, choice string) {
 			g.failed(err)
 			return
 		}
-		own := "en"
-		if g.mem.Voice != nil {
-			own = g.mem.Voice.Language
-		}
-		if guess(j.Text, own) != "en" {
+		if g.speaks(j.Text, g.mem.Voice) != "en" {
 			g.say(g.w.OnlyEnglish, row(press(g.w.EnglishVoice, "list:a.en.0"), g.w.home()))
 			return
 		}
@@ -260,7 +279,7 @@ func (g *guest) chooseFeeling(id, choice string) {
 		for i := 0; i < len(feelings); i += 2 {
 			rows = append(rows, row(press(g.w.Feelings[feelings[i]], "feel:"+id+":"+feelings[i]), press(g.w.Feelings[feelings[i+1]], "feel:"+id+":"+feelings[i+1])))
 		}
-		g.markup(append(rows, row(press(g.w.Plain, "feel:"+id+":none"), press(g.w.Back, "back:"+id))))
+		g.markup(append(rows, row(press(g.w.Plain, "feel:"+id+":none"), press(g.w.MoreFeelings, "style:feeling")), row(press(g.w.Back, "back:"+id))))
 		return
 	}
 	g.sayAgain(id, func() {
@@ -281,7 +300,7 @@ func (g *guest) sayAgain(id string, change func()) {
 		change()
 		g.markup(g.under(id))
 	}
-	if n := utf8.RuneCountInString(j.Text); n > liveLimit {
+	if n := worth(j.Text); n > liveLimit {
 		g.say(fmt.Sprintf(g.w.TooLong, number(int64(n)), number(liveLimit)), row(g.w.home()))
 		return
 	}
@@ -340,6 +359,10 @@ func (g *guest) readScript(m *models.Message) (string, bool) {
 		g.say(g.w.NotText, row(g.w.home()))
 		return "", false
 	}
+	if text = g.readable(text); text == "" {
+		g.say(g.w.NothingToRead, row(g.w.home()))
+		return "", false
+	}
 	return text, true
 }
 
@@ -349,7 +372,7 @@ func (g *guest) askScript() {
 		return
 	}
 	if text, ok := g.readScript(g.message); ok {
-		g.reply(g.message.ID, fmt.Sprintf(g.w.LongText, number(int64(utf8.RuneCountInString(text))), number(g.credits)),
+		g.reply(g.message.ID, fmt.Sprintf(g.w.LongText, number(int64(worth(text))), number(g.credits)),
 			row(main(press(g.w.GoAhead, "doc")), press(g.w.NoThanks, "home")))
 	}
 }
@@ -365,10 +388,7 @@ func (g *guest) script() {
 		g.failed(err)
 		return
 	}
-	ask := speech{VoiceID: v.ID, Text: text, Language: guess(text, v.Language), Speed: g.mem.Speed}
-	if ask.Language == "en" {
-		ask.Emotion = g.mem.Feeling
-	}
+	ask := g.request(v, text)
 	var j job
 	if err := g.api.call(g.ctx, "POST", "/v1/speech/jobs", g.place, ask, &j, "Idempotency-Key", fmt.Sprintf("tg-%d-%d", g.id, asked.ID)); err != nil {
 		g.failed(err)
@@ -465,7 +485,11 @@ func (g *guest) write(language string) {
 		g.failed(err)
 		return
 	}
-	rows := [][]button{row(press(g.w.ReadAloud, "say:"+short(j.ID)), g.w.home())}
+	rows := [][]button{row(press(g.w.ReadAloud, "say:"+short(j.ID)))}
+	if j.Captions {
+		rows[0] = append(rows[0], press(g.w.Subtitles, "subs:"+short(j.ID)))
+	}
+	rows = append(rows, row(g.w.home()))
 	switch n := utf8.RuneCountInString(j.Text); {
 	case n == 0:
 		g.show(g.w.HeardNothing, row(g.w.home()))
@@ -476,7 +500,7 @@ func (g *guest) write(language string) {
 			_, err := g.telegram.SendDocument(g.ctx, &bot.SendDocumentParams{ChatID: g.id, Document: &models.InputFileUpload{Filename: "words.txt", Data: strings.NewReader(j.Text)}})
 			return err
 		}))
-		g.show(safeHTML(cut(j.Text, 500)), row(g.w.home()))
+		g.show(safeHTML(cut(j.Text, 500)), rows...)
 	}
 }
 
@@ -545,6 +569,9 @@ func (g *guest) jobCard(id string) {
 	}
 	if j.Kind == "transcription" {
 		rows = append(rows, row(press(g.w.ReadAloud, "say:"+id), press(g.w.Remove, "remove:"+id)))
+		if j.Captions {
+			rows = append(rows, row(press(g.w.Subtitles, "subs:"+id)))
+		}
 	} else {
 		rows = append(rows, row(press(g.w.SayAgain, "say:"+id), press(g.w.Remove, "remove:"+id)))
 	}
@@ -604,6 +631,9 @@ func (g *guest) setWords(code string) {
 	if w := speaking[code]; w != nil {
 		g.w, g.mem.Language = w, code
 		g.keep()
+		g.quiet()
+		g.greet()       // The menu under the message box changes too.
+		g.pressed = nil // So Home comes below it.
 	}
 	g.home()
 }

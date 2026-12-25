@@ -21,7 +21,6 @@ import (
 const (
 	defaultURL = "https://api.cartesia.ai"
 	version    = "2026-08-14"
-	model      = "sonic-3.6"
 	listener   = "ink-whisper"
 
 	// MaxClip is the largest recording Cartesia accepts for a clone.
@@ -88,15 +87,21 @@ func (f Format) body() map[string]any {
 	}
 }
 
+// Models by the names we give them.
+var Models = map[string]string{"3.6": "sonic-3.6", "3.5": "sonic-3.5", "3": "sonic-3"}
+
 // Speech is one thing to say.
 type Speech struct {
-	VoiceID  string
-	Text     string
-	Language string
-	Format   Format
-	Speed    float64
-	Volume   float64
-	Emotion  string
+	VoiceID    string
+	Text       string
+	Language   string // such as en, or en-GB
+	Format     Format
+	Speed      float64
+	Volume     float64
+	Emotion    string
+	Model      string // a key of Models
+	Dictionary string // how to say some words, or empty
+	Plain      bool   // leave numbers and symbols as they are
 }
 
 // Speak returns once audio has started to arrive. Reading to io.EOF means all of it came; any other
@@ -106,10 +111,21 @@ func (c *Client) Speak(ctx context.Context, s Speech) (io.ReadCloser, error) {
 	if s.Emotion != "" {
 		settings["emotion"] = s.Emotion
 	}
-	body, err := json.Marshal(map[string]any{
+	model := Models[s.Model]
+	if model == "" {
+		model = Models["3.6"]
+	}
+	wanted := map[string]any{
 		"model_id": model, "transcript": s.Text, "voice": map[string]string{"id": s.VoiceID},
 		"language": s.Language, "output_format": s.Format.body(), "generation_config": settings,
-	})
+	}
+	if s.Dictionary != "" {
+		wanted["pronunciation_dict_id"] = s.Dictionary
+	}
+	if s.Plain {
+		wanted["normalization"] = "off"
+	}
+	body, err := json.Marshal(wanted)
 	if err != nil {
 		return nil, err
 	}
@@ -150,6 +166,16 @@ type Voice struct {
 	Status      string `json:"status"`
 	Access      string `json:"access"`
 	IsOwner     bool   `json:"is_owner"`
+
+	Accents []Accent `json:"accents"`
+	Country string   `json:"country"`
+}
+
+// Accent is one way a voice can speak. A native one is how the voice sounds by itself.
+type Accent struct {
+	ID     string `json:"accent"`
+	Locale string `json:"locale"`
+	Native bool   `json:"is_native"`
 }
 
 // Clone makes a private voice from a recording and returns its id.
@@ -182,31 +208,109 @@ func (c *Client) Clone(ctx context.Context, name, language, filename string, cli
 	return voice.ID, nil
 }
 
+// AccentOption is an accent that a copied voice can learn.
+type AccentOption struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Language string `json:"language"`
+	Locale   string `json:"locale"`
+}
+
+// AccentOptions lists every accent that a copied voice can learn.
+func (c *Client) AccentOptions(ctx context.Context) ([]AccentOption, error) {
+	var found struct {
+		Accents []AccentOption `json:"accents"`
+	}
+	err := c.json(ctx, http.MethodGet, "/accents?is_localizable=true", "", nil, &found)
+	return found.Accents, err
+}
+
+// GetVoice returns one voice as Cartesia has it now.
+func (c *Client) GetVoice(ctx context.Context, id string) (*Voice, error) {
+	var voice Voice
+	return &voice, c.json(ctx, http.MethodGet, "/voices/"+url.PathEscape(id), "", nil, &voice)
+}
+
+// TeachAccent makes a copied voice native in one more accent. own is the accent it was made in,
+// which Cartesia needs to know first and does not always work out by itself.
+func (c *Client) TeachAccent(ctx context.Context, id, own, accent string) (*Voice, error) {
+	path := "/voices/" + url.PathEscape(id)
+	voice, err := c.GetVoice(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if len(voice.Accents) == 0 && own != "" {
+		body, _ := json.Marshal(map[string]string{"accent": own})
+		if err := c.json(ctx, http.MethodPatch, path, "application/json", body, voice); err != nil {
+			return nil, err
+		}
+	}
+	body, _ := json.Marshal(map[string][]string{"accents": {accent}})
+	return voice, c.json(ctx, http.MethodPatch, path+"/accents", "application/json", body, voice)
+}
+
+// Word is how to say something.
+type Word struct {
+	Text string `json:"text"`
+	Say  string `json:"pronunciation"`
+}
+
+// SaveWords replaces a list of words, and makes the list the first time. It returns the list's id.
+func (c *Client) SaveWords(ctx context.Context, id, name string, words []Word) (string, error) {
+	method, path := http.MethodPost, "/pronunciation-dicts/"
+	if id != "" {
+		method, path = http.MethodPatch, path+url.PathEscape(id)
+	}
+	body, err := json.Marshal(map[string]any{"name": name, "items": words})
+	if err != nil {
+		return "", err
+	}
+	var saved struct {
+		ID string `json:"id"`
+	}
+	err = c.json(ctx, method, path, "application/json", body, &saved)
+	if errors.Is(err, ErrNotFound) && id != "" { // Someone removed it by hand.
+		return c.SaveWords(ctx, "", name, words)
+	}
+	if err == nil && saved.ID == "" {
+		err = fmt.Errorf("%w: the list of words has no id", ErrUnavailable)
+	}
+	return saved.ID, err
+}
+
+// Heard is a word in a recording, and when it was said, in seconds.
+type Heard struct {
+	Word  string  `json:"word"`
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
+}
+
 // Transcribe returns the words in a recording. The language matters: without the right one the
 // words can come back translated.
-func (c *Client) Transcribe(ctx context.Context, filename, language string, recording []byte) (string, error) {
+func (c *Client) Transcribe(ctx context.Context, filename, language string, recording []byte) (string, []Heard, error) {
 	var form bytes.Buffer
 	w := multipart.NewWriter(&form)
-	for field, value := range map[string]string{"model": listener, "language": language} {
+	for field, value := range map[string]string{"model": listener, "language": language, "timestamp_granularities[]": "word"} {
 		if err := w.WriteField(field, value); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 	part, err := w.CreateFormFile("file", filename)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if _, err := part.Write(recording); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	if err := w.Close(); err != nil {
-		return "", err
+		return "", nil, err
 	}
 	var heard struct {
-		Text string `json:"text"`
+		Text  string  `json:"text"`
+		Words []Heard `json:"words"`
 	}
 	err = c.json(ctx, http.MethodPost, "/stt", w.FormDataContentType(), form.Bytes(), &heard)
-	return heard.Text, err
+	return heard.Text, heard.Words, err
 }
 
 // Preview opens Cartesia's own sample of a library voice, which uses no credits. The caller must

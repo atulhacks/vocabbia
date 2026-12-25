@@ -8,9 +8,10 @@ The bot is a full Vocabbia client. The test for every screen: **could someone wh
 2. Menus edit the same message. New messages are only for results.
 3. Every screen leads to **Home**. Every task with steps shows "Step 1 of 4" and **Cancel**.
 4. At most 6 voices or 8 languages on a page, then ◀ 2/9 ▶.
-5. Commands exist, but nobody needs them: `/start`, `/voices`, `/clone`, `/history`, `/plan`, `/language`, `/help`, `/paysupport`, `/terms`.
-6. The bot works in private chats only.
-7. Bia says everything in English or Hindi. All her words are in `backend/internal/bot/words.go`, and a test checks that neither language misses any.
+5. Commands exist, but nobody needs them: `/start`, `/voices`, `/style`, `/speed 1.15`, `/volume 1.3`, `/words`, `/clone`, `/history`, `/profile`, `/usage`, `/plan`, `/language`, `/help`, `/paysupport`, `/terms`.
+6. Six buttons stay under the message box: Voices, Style, History, Home, Profile, Help.
+7. The bot works in private chats only.
+8. Bia says everything in English or Hindi. All her words are in `backend/internal/bot/words.go`, and a test checks that neither language misses any.
 
 ## Map
 
@@ -20,7 +21,7 @@ The bot is a full Vocabbia client. The test for every screen: **could someone wh
         │                       └─ ▶ Hear examples (three samples)     │
         └─ has plan ──────────────────────► Home ◄─────────────────────┘
                                              │
-        🎭 Voices   ➕ Copy a voice   🕘 Made before   ⭐ My plan   ❓ Help   🌐 हिन्दी
+   🎭 Voices  🎛 Style  ➕ Copy a voice  📖 My words  🕘 Made before  👤 Profile  ⭐ My plan  ❓ Help
 ```
 
 ## What people send
@@ -32,11 +33,21 @@ The bot is a full Vocabbia client. The test for every screen: **could someone wh
 | A .txt file | The price, then the whole script read as one audio file |
 | An access code | Their plan. The bot deletes the message with the code |
 
-Under everything it says: other voice, speed, feeling and file. Choosing a speed or a feeling says the same words again, and keeps that choice for next time. Feelings only work in English, because that is all Cartesia supports.
+Under everything it says: again, other voice, speed, feeling, style and file. Choosing a speed or a feeling says the same words again, and keeps that choice for next time.
+
+**Style** holds everything about the sound: 58 feelings (English only, because that is all Cartesia supports), speed, volume, language, model, voice message or MP3 file, and whether links and emoji are read. Language is worked out from the words unless someone picks one, and Hindi in English letters is recognised.
+
+**Inside a text:** `(pause)`, `(pause 3)`, `(laugh)` and `(spell ABC)`. Links, usernames and emoji are left out, so nobody pays to hear them.
+
+**My words** teaches names and brands: `Nguyen = win`, one on each line. The website and the API use the same list.
+
+**Profile and usage:** member since, plan, credits, everything ever made, and what was used each day and where.
 
 **Copying a voice:** a 10 to 60 second recording, its language, whose voice it is and their consent, then a name. The consent words are the same as on the website, and the record says it was given in Telegram.
 
-**Voices:** a list for each language, their own, favourites and a search. A voice's card has listen, use, favourite, rename and delete.
+**Voices:** a list for each language, their own, shared ones, favourites and a search, for everyone's, women's or men's voices. Each entry says who it sounds like, where it is from and how many accents it has. The card adds the description and every accent. Someone's own voice can also be shared, learn accents, be renamed and deleted.
+
+**Sharing:** the owner says the speaker agreed and gets a link, `t.me/<bot>?start=v_<code>`. Whoever opens it can speak with the voice on their own credits, but not change it or hear what the owner made. Taking the link back takes the voice back from everyone.
 
 ## Access and payment
 

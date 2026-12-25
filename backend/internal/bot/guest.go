@@ -25,6 +25,12 @@ type memory struct {
 	Language string    `json:"language,omitempty"` // of the bot's own words
 	Voice    *voice    `json:"voice,omitempty"`
 	Speed    float64   `json:"speed,omitempty"`
+	Volume   float64   `json:"volume,omitempty"`
+	Talk     string    `json:"talk,omitempty"`    // the language to speak. Empty means it is worked out.
+	Model    string    `json:"model,omitempty"`   // empty means the newest
+	AsFile   bool      `json:"as_file,omitempty"` // send MP3 files instead of voice messages
+	Literal  bool      `json:"literal,omitempty"` // read links and emoji too
+	Shared   string    `json:"shared,omitempty"`  // a voice someone wants to give them
 	Feeling  string    `json:"feeling,omitempty"`
 	Last     string    `json:"last,omitempty"` // the latest thing they made
 	Search   string    `json:"search,omitempty"`
@@ -97,6 +103,9 @@ func (g *guest) enter(v visit) {
 	if g.mem.Speed == 0 {
 		g.mem.Speed = 1
 	}
+	if g.mem.Volume == 0 {
+		g.mem.Volume = 1
+	}
 }
 
 // keep saves what changed in what we know about them. A voice can still be on its way while they
@@ -161,6 +170,11 @@ func (g *guest) answer() {
 		g.command(strings.ToLower(command), strings.TrimSpace(rest))
 		return
 	}
+	if command := menu[text]; command != "" { // The buttons that stay under the message box.
+		g.stopWaiting()
+		g.command(command, "")
+		return
+	}
 	if step := g.mem.Step; step != "" {
 		if time.Now().After(g.mem.Until) {
 			g.stopWaiting()
@@ -196,9 +210,41 @@ func (g *guest) command(name, rest string) {
 			g.redeem(rest)
 			return
 		}
+		g.greet()
+		if code, shared := strings.CutPrefix(rest, "v_"); shared {
+			g.offered(code)
+			return
+		}
+		g.home()
+	case "home", "menu":
 		g.home()
 	case "voices":
-		g.voices("a.." + "0")
+		if rest != "" {
+			g.mem.Search = cut(rest, 60)
+			g.keep()
+			g.voices("s..0")
+			return
+		}
+		g.voices("a..0")
+	case "style", "settings":
+		g.style("")
+	case "speed", "volume":
+		if rest != "" && !g.setNumber(name, rest) {
+			g.say(fmt.Sprintf(g.w.BadNumber, rest))
+		}
+		g.style(name)
+	case "feeling", "emotion":
+		g.style("feeling")
+	case "lang":
+		g.style("talk")
+	case "model":
+		g.style("model")
+	case "words", "pronunciation":
+		g.dictionary("0")
+	case "profile", "me":
+		g.profile()
+	case "usage":
+		g.usage("7")
 	case "clone":
 		g.startClone()
 	case "history":
@@ -252,6 +298,45 @@ func (g *guest) press(data string) {
 		g.script()
 	case "say":
 		g.sayAgain(a, nil)
+	case "style":
+		g.style(rest)
+	case "set":
+		g.set(a, b)
+	case "reset":
+		g.reset(a == "yes")
+	case "sample":
+		g.sayHello()
+	case "profile":
+		g.profile()
+	case "usage":
+		g.usage(a)
+	case "subs":
+		g.subtitles(a)
+
+	case "dict":
+		g.dictionary(a)
+	case "teachword":
+		g.wait("words")
+		g.show(g.w.TypeWords, row(g.w.cancel()))
+	case "word":
+		g.wordCard(a)
+	case "hearword":
+		g.hearWord(a)
+	case "unword":
+		g.removeWord(a)
+
+	case "share":
+		g.share(a)
+	case "shareit", "unshare":
+		g.setShare(a, verb == "shareit")
+	case "take":
+		g.take(a)
+	case "leave":
+		g.leave(a)
+	case "accents":
+		g.accents(a, b)
+	case "teach":
+		g.teach(a, b)
 	case "speed":
 		g.chooseSpeed(a, b)
 	case "feel":
@@ -333,7 +418,7 @@ func (g *guest) press(data string) {
 }
 
 // popping are the buttons that answer with a short note over the chat.
-var popping = map[string]bool{"star": true, "unstar": true, "words": true, "remove": true, "undo": true}
+var popping = map[string]bool{"star": true, "unstar": true, "words": true, "remove": true, "undo": true, "set": true, "take": true, "unword": true}
 
 // free are the buttons that work without a plan. The API refuses the rest anyway.
 var free = map[string]bool{"home": true, "help": true, "tip": true, "words": true, "code": true, "examples": true, "plan": true, "buy": true}
@@ -368,6 +453,8 @@ func (g *guest) continues(step, text string) bool {
 		g.voices("s..0")
 	case "rename":
 		g.renameVoice(rest, text)
+	case "words":
+		g.saveWords(text)
 	case "speaker":
 		g.speakerIs(text)
 	case "name":

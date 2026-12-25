@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { get, type Job, say, send, useJobs, useVoice } from "@/lib/api";
-import { number } from "@/lib/languages";
+import { number, spokenWords } from "@/lib/languages";
 import { stop } from "@/lib/sound";
 import { Icon } from "../icons";
 import { Empty, PlayButton, Trouble } from "../parts";
@@ -127,7 +127,7 @@ function Item({ job }: { job: Job }) {
       <button type="button" className="grow" disabled={busy} onClick={edit}>
         <span className="sr-only">Open in Text to speech: </span>
         <span className="clip" dir="auto">
-          <b>{job.title || "No words were heard"}</b>
+          <b>{spokenWords(job.title) || "No words were heard"}</b>
         </span>
         <small>
           {speech ? (voice?.name ?? "Deleted voice") : "Transcript"}, {when(job.created_at)}
@@ -142,6 +142,16 @@ function Item({ job }: { job: Job }) {
       <span className="side-note text-end">
         {job.credits_used ? `${number(job.credits_used)} credits` : ""}
       </span>
+      {job.has_captions && (
+        <a
+          className="btn plain"
+          href={`/api/v1/jobs/${job.id}/captions`}
+          download="subtitles.srt"
+          aria-label={`Download subtitles for ${job.title}`}
+        >
+          Subtitles
+        </a>
+      )}
       {job.has_audio && (
         <a
           className="tap"

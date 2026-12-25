@@ -15,7 +15,15 @@ import {
   type Voice,
   voicesPath,
 } from "@/lib/api";
-import { count, guess, languageName, number, spoken } from "@/lib/languages";
+import {
+  count,
+  guess,
+  languageName,
+  number,
+  placeName,
+  spoken,
+  spokenWords,
+} from "@/lib/languages";
 import { lookOf } from "@/lib/looks";
 import { play, stop, unlock, useSound } from "@/lib/sound";
 import { Portrait } from "../bia";
@@ -36,18 +44,21 @@ const EXAMPLES = [
   ],
   ["Hindi", "नमस्ते! आज की ताज़ा मिठाइयाँ तैयार हैं। जल्दी आइए।"],
 ] as const;
-const EMOTIONS = [
-  ["", "Natural"],
-  ["neutral", "Neutral"],
-  ["happy", "Happy"],
-  ["excited", "Excited"],
-  ["curious", "Curious"],
-  ["calm", "Calm"],
-  ["sympathetic", "Sympathetic"],
-  ["surprised", "Surprised"],
-  ["sad", "Sad"],
-  ["angry", "Angry"],
-  ["scared", "Scared"],
+const COMMON =
+  "neutral happy excited calm curious sympathetic surprised confident sad angry scared sarcastic".split(
+    " ",
+  );
+const EMOTIONS =
+  "enthusiastic elated euphoric triumphant amazed flirtatious content peaceful serene grateful affectionate trust anticipation mysterious mad outraged frustrated agitated threatened disgusted contempt envious ironic dejected melancholic disappointed hurt guilty bored tired rejected nostalgic wistful apologetic hesitant insecure confused resigned anxious panicked alarmed proud distant skeptical contemplative determined"
+    .split(" ")
+    .sort();
+const named = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+
+/** What a voice can do in the middle of a script. The dots are replaced by the selected words. */
+const MOMENTS = [
+  ["Pause", '<break time="1s"/>'],
+  ["Laugh", "[laughter]"],
+  ["Spell out", "<spell>…</spell>"],
 ] as const;
 
 export const Speak = () => (
@@ -82,14 +93,29 @@ interface Made {
 }
 
 function Desk() {
-  const { draft, voice: chosen, speed, volume, feeling, format, change, ready, toast } = useDesk();
+  const {
+    draft,
+    voice: chosen,
+    speed,
+    volume,
+    feeling,
+    format,
+    language: kept,
+    model,
+    plain,
+    change,
+    ready,
+    toast,
+  } = useDesk();
   const { data: me } = useMe();
   const client = useQueryClient();
   const sound = useSound();
   const known = useVoice(chosen);
   const first = useFirstVoice();
   const voice = known.data ?? (chosen && !known.error ? undefined : first);
-  const [language, setLanguage] = useState("");
+  // An accent belongs to one voice. Another voice goes back to working out the language.
+  const language =
+    kept.includes("-") && voice && !voice.accents.some((a) => a.locale === kept) ? "" : kept;
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [made, setMade] = useState<Made>();
@@ -122,7 +148,7 @@ function Desk() {
   const speaks = language || guessed;
   const credits = me?.credits.available ?? 0;
   const most = me?.plan?.max_characters_per_job ?? LIVE;
-  const english = speaks === "en";
+  const english = speaks.split("-")[0] === "en";
   const playing = sound.playing && sound.id === made?.id;
   const reading = playing && made?.text === text;
   const go = async () => {
@@ -137,6 +163,8 @@ function Desk() {
       speed,
       volume,
       format,
+      model,
+      ...(plain && { normalize: false }),
       ...(english && feeling ? { emotion: feeling } : {}),
     };
     // Trying again after a lost connection must not cost twice, so the same words keep their key.
@@ -177,6 +205,22 @@ function Desk() {
       setBusy("");
       setProblem(say(error));
     }
+  };
+
+  const insert = (moment: string) => {
+    const area = box.current;
+    const [from, to] = area
+      ? [area.selectionStart, area.selectionEnd]
+      : [draft.length, draft.length];
+    const words = draft.slice(from, to);
+    const put = moment.replace("…", words || "ABC");
+    const gap = from > 0 && !/\s$/.test(draft.slice(0, from)) && !words ? " " : "";
+    change({ draft: `${draft.slice(0, from)}${gap}${put}${draft.slice(to)}` });
+    setTimeout(() => {
+      area?.focus();
+      const end = from + gap.length + put.length;
+      area?.setSelectionRange(end, end);
+    });
   };
 
   const blocked = !cost || !voice || !!busy || cost > most || cost > credits;
@@ -221,7 +265,7 @@ function Desk() {
                   setTimeout(() => box.current?.focus());
                 }}
               >
-                <Words text={made.text} playing />
+                <Words text={spokenWords(made.text)} playing />
               </div>
             )}
           </div>
@@ -241,6 +285,22 @@ function Desk() {
             </div>
           )}
           <div>
+            {text && (
+              // biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields.
+              <div className="starters" role="group" aria-label="Add to the script">
+                {MOMENTS.map(([name, moment]) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="chip"
+                    onMouseDown={(e) => e.preventDefault()} // Keeps the words selected.
+                    onClick={() => insert(moment)}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="send">
               <Trouble>{problem}</Trouble>
               <span className="cost">
@@ -281,7 +341,7 @@ function Desk() {
                 <PlayButton id={shown.id} source={shown.source} name="the latest audio" />
                 <div className="about">
                   <span className="clip" dir="auto">
-                    {shown.text}
+                    {spokenWords(shown.text)}
                   </span>
                   <small>{shown.voice || "Latest audio"}</small>
                 </div>
@@ -319,7 +379,7 @@ function Desk() {
             onClick={() => setMore(!more)}
           >
             <Icon name="gear" />
-            {more ? "Hide settings" : "Language, emotion and speed"}
+            {more ? "Hide settings" : "Language, emotion, speed and model"}
           </button>
           <div className={`rest ${more ? "open" : ""}`}>
             <label className="knob">
@@ -327,14 +387,25 @@ function Desk() {
               <select
                 className="field"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                onChange={(e) => change({ language: e.target.value })}
               >
                 <option value="">Auto ({languageName(guessed)})</option>
-                {spoken.map((l) => (
-                  <option key={l.code} value={l.code}>
-                    {l.name}
-                  </option>
-                ))}
+                {voice && voice.accents.length > 1 && (
+                  <optgroup label={`${voice.name} is native in`}>
+                    {voice.accents.map((a) => (
+                      <option key={a.locale} value={a.locale}>
+                        {placeName(a.locale)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label="All languages">
+                  {spoken.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.name}
+                    </option>
+                  ))}
+                </optgroup>
               </select>
             </label>
             <label className="knob">
@@ -345,10 +416,15 @@ function Desk() {
                 disabled={!english}
                 onChange={(e) => change({ feeling: e.target.value })}
               >
-                {EMOTIONS.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
+                <option value="">Natural</option>
+                {[["Common", COMMON] as const, ["More", EMOTIONS] as const].map(([label, all]) => (
+                  <optgroup key={label} label={label}>
+                    {all.map((id) => (
+                      <option key={id} value={id}>
+                        {named(id)}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
               {!english && <span className="hint">Works with English scripts only.</span>}
@@ -368,6 +444,33 @@ function Desk() {
               set={(volume) => change({ volume })}
             />
             <label className="knob">
+              <span className="label">Model</span>
+              <select
+                className="field"
+                value={model}
+                onChange={(e) => change({ model: e.target.value })}
+              >
+                <option value="3.6">3.6, newest and most natural</option>
+                <option value="3.5">3.5</option>
+                <option value="3">3</option>
+              </select>
+              {model !== "3.6" && ["or", "ur"].includes(speaks) && (
+                <span className="hint">Only 3.6 speaks {languageName(speaks)}.</span>
+              )}
+            </label>
+            <label className="opt">
+              <input
+                type="checkbox"
+                checked={!plain}
+                onChange={(e) => change({ plain: !e.target.checked })}
+              />
+              <span>Say numbers, dates and symbols as words</span>
+            </label>
+            <Link href="/words" className="btn ghost">
+              <Icon name="words" />
+              Pronunciation
+            </Link>
+            <label className="knob">
               <span className="label">File format</span>
               <select
                 className="field"
@@ -378,14 +481,27 @@ function Desk() {
                 <option value="wav">WAV, best quality</option>
               </select>
             </label>
-            {(speed !== 1 || volume !== 1 || feeling || format !== "mp3" || language) && (
+            {(speed !== 1 ||
+              volume !== 1 ||
+              feeling ||
+              format !== "mp3" ||
+              language ||
+              model !== "3.6" ||
+              plain) && (
               <button
                 type="button"
                 className="btn plain justify-self-start"
-                onClick={() => {
-                  change({ speed: 1, volume: 1, feeling: "", format: "mp3" });
-                  setLanguage("");
-                }}
+                onClick={() =>
+                  change({
+                    speed: 1,
+                    volume: 1,
+                    feeling: "",
+                    format: "mp3",
+                    language: "",
+                    model: "3.6",
+                    plain: false,
+                  })
+                }
               >
                 Reset settings
               </button>
@@ -420,13 +536,13 @@ function Slider({
   return (
     <label className="knob">
       <span className="label">
-        {name} <output>{value.toFixed(1)}×</output>
+        {name} <output>{Number(value.toFixed(2))}×</output>
       </span>
       <input
         type="range"
         min={least}
         max={most}
-        step="0.1"
+        step="0.05"
         value={value}
         style={{ "--p": `${((value - least) / (most - least)) * 100}%` } as React.CSSProperties}
         onChange={(e) => set(Number(e.target.value))}

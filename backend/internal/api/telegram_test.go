@@ -227,7 +227,10 @@ func TestRecordingsScriptsAndHistoryInTheBot(t *testing.T) {
 	asha.Press("Try it now")
 	asha.Reads("Voices in English")
 	asha.Press("Search")
-	asha.Say("DEEP") // Only names and taglines are searched.
+	asha.Say("DEEP")
+	asha.Reads("Dev") // Found in what is written about the voice.
+	asha.Press("Search")
+	asha.Say("zebra")
 	asha.Reads("Nothing here")
 	asha.Press("Search")
 	asha.Say("warm हिन्दी")

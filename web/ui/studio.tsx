@@ -26,6 +26,9 @@ interface Work {
   volume: number;
   feeling: string;
   format: "mp3" | "wav";
+  language: string; // Empty means it is worked out from the script.
+  model: string;
+  plain: boolean; // Numbers and symbols as they are written.
 }
 interface Desk extends Work {
   ready: boolean;
@@ -53,6 +56,7 @@ const MENU: [string, Screen[]][] = [
     [
       { path: "/voices", name: "Voice library", icon: "voices", short: "Voices" },
       { path: "/clone", name: "Clone a voice", icon: "clone", short: "Clone" },
+      { path: "/words", name: "Pronunciation", icon: "words" },
     ],
   ],
   [
@@ -84,6 +88,9 @@ export function Studio({ account, children }: { account: Account; children: Reac
     volume: 1,
     feeling: "",
     format: "mp3",
+    language: "",
+    model: "3.6",
+    plain: false,
   });
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<{ message: string; undo?: () => void }>();

@@ -43,7 +43,9 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 
 `POST /speech/jobs` and `/jobs/{id}/audio` need file storage to be set up, as it is on the live service.
 
-**Later:** captions, pronunciations and accents.
+Also: `/words` (pronunciations), `/accents` and `/voices/{id}/accents/{accent}`, `/voices/{id}/share` and `/shared-voices/{code}`, `/jobs/{id}/captions`. The guides at `/docs` explain them.
+
+**Not used from Cartesia, on purpose:** agents and phone calls (another product), the voice changer (switched off in August 2026), infill (joins two recordings; no screen needs it yet), watermark checks and Pro clones (later).
 
 Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a margin. Whether cloning and localizing use Cartesia credits isn't stated in the docs; phase 1 measures it before these stay at 0.
 

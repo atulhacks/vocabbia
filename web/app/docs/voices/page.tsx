@@ -14,8 +14,8 @@ export default async function Page() {
       <h2>Search</h2>
       <p>
         <code>GET /v1/voices</code> lists the library and your own voices together, by name. Narrow
-        it with <code>search</code>, <code>language</code>, <code>gender</code>, <code>owner</code>{" "}
-        and <code>favourites</code>.
+        it with <code>search</code>, <code>language</code>, <code>accent</code>,{" "}
+        <code>country</code>, <code>gender</code>, <code>owner</code> and <code>favourites</code>.
       </p>
       <Block name="One voice">{`{
   "id": "voice_0198c5b2-7f0e-7c11-9f4b-3a1f0a6b2c3d",
@@ -25,6 +25,11 @@ export default async function Page() {
   "language": "hi",
   "gender": "feminine",
   "owner": "library",
+  "country": "IN",
+  "accents": [
+    { "id": "standard-hindi", "locale": "hi-IN", "native": true },
+    { "id": "indian-english", "locale": "en-IN", "native": false }
+  ],
   "favourite": false,
   "created_at": "2026-12-24T10:00:00Z"
 }`}</Block>
@@ -34,6 +39,11 @@ export default async function Page() {
       </p>
       <p>
         To hear a voice for free, download <code>/v1/voices/VOICE_ID/sample</code>.
+      </p>
+
+      <p>
+        A voice sounds like a native in each of its <code>accents</code>. To use one, send its{" "}
+        <code>locale</code> as <code>language</code> with your speech.
       </p>
 
       <h2>Copy a voice</h2>
@@ -104,6 +114,22 @@ print(voice["id"])`,
       <p>
         Creator has room for 10 of your own voices, and Studio for 30.{" "}
         <code>DELETE /v1/voices/VOICE_ID</code> makes room.
+      </p>
+
+      <h2>Teach your voice an accent</h2>
+      <p>
+        Your own voice can also sound native in other places. <code>GET /v1/accents</code> lists
+        what it can learn, and <code>PUT /v1/voices/VOICE_ID/accents/british</code> teaches it one.
+        It stays the same voice, with the same ID. A voice can have ten.
+      </p>
+
+      <h2>Share your voice</h2>
+      <p>
+        <code>PUT /v1/voices/VOICE_ID/share</code> with <code>{`{"agreed": true}`}</code> gives you
+        a code. Send it only if the speaker said yes to other people using their voice. Someone else
+        adds the voice with <code>POST /v1/shared-voices/CODE</code>, and speaks with it using their
+        own credits. They can’t change it or hear what you made. <code>DELETE</code> on the same
+        address takes it back from everyone.
       </p>
     </>
   );

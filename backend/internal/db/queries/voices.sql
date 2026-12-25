@@ -1,12 +1,17 @@
 -- name: GetVoice :one
--- A voice this workspace may use: its own, or one from the library.
-SELECT * FROM voices WHERE id = $1 AND deleted_at IS NULL AND (workspace_id = $2 OR workspace_id IS NULL);
+-- A voice this workspace may use: its own, one from the library, or one that was shared with it.
+SELECT * FROM voices WHERE id = $1 AND deleted_at IS NULL AND (voices.workspace_id = $2 OR voices.workspace_id IS NULL
+   OR EXISTS (SELECT 1 FROM voice_guests g WHERE g.voice_id = voices.id AND g.workspace_id = $2));
 
 -- name: ListVoices :many
 SELECT sqlc.embed(voices), (f.voice_id IS NOT NULL)::boolean AS favourite
   FROM voices LEFT JOIN voice_favourites f ON f.voice_id = voices.id AND f.workspace_id = @workspace_id::uuid
- WHERE deleted_at IS NULL AND status = 'ready' AND (voices.workspace_id = @workspace_id OR voices.workspace_id IS NULL)
-   AND (@owner::text = '' OR (@owner = 'mine') = (voices.workspace_id IS NOT NULL))
+ WHERE deleted_at IS NULL AND status = 'ready' AND (voices.workspace_id = @workspace_id OR voices.workspace_id IS NULL
+        OR EXISTS (SELECT 1 FROM voice_guests g WHERE g.voice_id = voices.id AND g.workspace_id = @workspace_id))
+   AND (@owner::text = '' OR @owner = CASE WHEN voices.workspace_id IS NULL THEN 'library'
+        WHEN voices.workspace_id = @workspace_id THEN 'mine' ELSE 'shared' END)
+   AND (@country::text = '' OR country = @country)
+   AND (@accent::text = '' OR accents @> jsonb_build_array(jsonb_build_object('locale', @accent::text)))
    AND (NOT @favourites::boolean OR f.voice_id IS NOT NULL)
    AND (@language::text = '' OR language = @language)
    AND (@gender::text = '' OR gender = @gender)
@@ -42,7 +47,8 @@ UPDATE voices SET status = 'failed', deleted_at = now()
 
 -- name: UpdateVoice :one
 UPDATE voices SET name = coalesce(sqlc.narg(name), name), description = coalesce(sqlc.narg(description), description),
-                  look = coalesce(sqlc.narg(look), look)
+                  look = coalesce(sqlc.narg(look), look), gender = coalesce(sqlc.narg(gender), gender),
+                  tagline = coalesce(sqlc.narg(tagline), tagline)
  WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status = 'ready' RETURNING *;
 
 -- name: StartDeletingVoice :one
@@ -53,11 +59,11 @@ UPDATE voices SET status = 'deleting', deleted_at = now()
 UPDATE voices SET status = 'deleted' WHERE provider_voice_id = @provider_voice_id::text AND status = 'deleting';
 
 -- name: SaveLibraryVoice :exec
-INSERT INTO voices (provider_voice_id, kind, name, tagline, description, language, gender, status)
-VALUES (@provider_voice_id::text, 'library', @name, @tagline, @description, @language, @gender, 'ready')
+INSERT INTO voices (provider_voice_id, kind, name, tagline, description, language, gender, accents, country, status)
+VALUES (@provider_voice_id::text, 'library', @name, @tagline, @description, @language, @gender, @accents, @country, 'ready')
 ON CONFLICT (provider, provider_voice_id) DO UPDATE
    SET name = excluded.name, tagline = excluded.tagline, description = excluded.description, language = excluded.language,
-       gender = excluded.gender, status = 'ready', deleted_at = NULL
+       gender = excluded.gender, accents = excluded.accents, country = excluded.country, status = 'ready', deleted_at = NULL
  WHERE voices.kind = 'library';
 
 -- name: RetireLibraryVoices :execrows

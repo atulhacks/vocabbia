@@ -66,6 +66,18 @@ type voice struct {
 	Language  string `json:"language"`
 	Owner     string `json:"owner"`
 	Favourite bool   `json:"favourite"`
+
+	Description string    `json:"description,omitempty"`
+	Gender      string    `json:"gender,omitempty"`
+	Country     string    `json:"country,omitempty"`
+	Accents     []accent  `json:"accents,omitempty"`
+	Created     time.Time `json:"created_at,omitzero"`
+}
+
+type accent struct {
+	ID     string `json:"id"`
+	Locale string `json:"locale"`
+	Native bool   `json:"native"`
 }
 
 type job struct {
@@ -76,6 +88,7 @@ type job struct {
 	Text     string    `json:"text"`
 	VoiceID  string    `json:"voice_id"`
 	HasAudio bool      `json:"has_audio"`
+	Captions bool      `json:"has_captions"`
 	Error    string    `json:"error"`
 	Created  time.Time `json:"created_at"`
 	Credits  int64     `json:"credits_used"`
@@ -95,7 +108,24 @@ type speech struct {
 	Text     string  `json:"text"`
 	Language string  `json:"language,omitempty"`
 	Speed    float64 `json:"speed,omitempty"`
+	Volume   float64 `json:"volume,omitempty"`
 	Emotion  string  `json:"emotion,omitempty"`
+	Model    string  `json:"model,omitempty"`
+}
+
+type me struct {
+	Since  time.Time `json:"since"`
+	Totals struct {
+		Clips      int64 `json:"clips"`
+		Characters int64 `json:"characters"`
+		Seconds    int64 `json:"transcribed_seconds"`
+		Voices     int   `json:"voices"`
+	} `json:"totals"`
+}
+
+type word struct {
+	Text string `json:"text"`
+	Say  string `json:"say"`
 }
 
 type shop struct {

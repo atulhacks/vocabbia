@@ -3,7 +3,7 @@ import { Block } from "@/ui/docs/code";
 
 export const metadata = { title: "API reference" };
 
-const ORDER = ["Speech", "Jobs", "Voices", "Transcription", "Account"];
+const ORDER = ["Speech", "Jobs", "Voices", "Sharing", "Pronunciation", "Transcription", "Account"];
 
 export default async function Page() {
   const api = await apiDescription();

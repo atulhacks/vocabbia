@@ -53,6 +53,12 @@ print(job["text"])`,
         The answer comes when all of it is written down, so a long recording can take a while. Allow
         a few minutes before you give up.
       </p>
+      <h2>Subtitles</h2>
+      <p>
+        When <code>has_captions</code> is true, <code>/v1/jobs/JOB_ID/captions?format=srt</code>{" "}
+        gives you the same words with their times, ready for a video. <code>vtt</code> works too.
+      </p>
+      <h2>What we keep</h2>
       <p>
         The text is kept in your history, at <code>/v1/jobs/JOB_ID</code>. To remove it, use{" "}
         <code>DELETE</code> on the same address.
