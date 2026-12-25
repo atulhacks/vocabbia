@@ -1,6 +1,6 @@
 "use client";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { clock, number } from "@/lib/languages";
+import { clock } from "@/lib/languages";
 import { type Look, look } from "@/lib/looks";
 import { position, toggle, useSound } from "@/lib/sound";
 import { Portrait } from "./bia";
@@ -143,29 +143,6 @@ export function Empty({
       <h2>{title}</h2>
       <p>{children}</p>
       {action}
-    </div>
-  );
-}
-
-const RING = 20_000;
-/** Credits as a tower of rings. Used rings fade. */
-export function Tower({ all, left }: { all: number; left: number }) {
-  const rings = Math.ceil(all / RING);
-  return (
-    <div className="tower" role="img" aria-label={`${number(left)} of ${number(all)} credits left`}>
-      {Array.from({ length: rings }, (_, k) => {
-        const i = rings - 1 - k;
-        return (
-          <i
-            key={i}
-            className={i * RING >= left ? "used" : ""}
-            style={{
-              width: 180 * (0.86 + 0.14 * Math.cos(i * 0.75)),
-              background: i % 2 ? "#FFF1E8" : "#FF7A1A",
-            }}
-          />
-        );
-      })}
     </div>
   );
 }

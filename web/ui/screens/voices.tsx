@@ -3,197 +3,132 @@ import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { say, send, useVoices, type Voice, type VoiceQuery } from "@/lib/api";
-import { languageName, spoken } from "@/lib/languages";
-import { choices, look, lookOf } from "@/lib/looks";
+import { say, send, useVoice, type Voice } from "@/lib/api";
+import { languageName } from "@/lib/languages";
+import { choices, look } from "@/lib/looks";
 import { stop } from "@/lib/sound";
-import { Portrait } from "../bia";
 import { Icon } from "../icons";
-import { Empty, PlayButton, Trouble } from "../parts";
-import { useDesk } from "../studio";
+import { Trouble } from "../parts";
+import { useDesk, View } from "../studio";
+import { about, Browse, genderName, Hear, Save } from "../voices";
 
-const TABS: [string, VoiceQuery][] = [
-  ["All", {}],
-  ["Yours", { owner: "mine" }],
-  ["Favourites", { favourites: true }],
-];
+const copyLink = (
+  <Link href="/clone" className="btn main">
+    Clone a voice
+  </Link>
+);
 
 export function Voices() {
-  const [tab, setTab] = useState(0);
-  const [typed, setTyped] = useState("");
-  const [search, setSearch] = useState("");
-  const [language, setLanguage] = useState("");
+  const [shown, setShown] = useState<Voice>();
   const [editing, setEditing] = useState<Voice>();
-  useEffect(() => {
-    const wait = setTimeout(() => setSearch(typed.trim()), 250);
-    return () => clearTimeout(wait);
-  }, [typed]);
-  const list = useVoices({ ...TABS[tab]?.[1], search, language, limit: 24 });
-  const voices = list.data?.pages.flatMap((p) => p.items) ?? [];
-  const clear = () => {
-    setTyped("");
-    setSearch("");
-    setLanguage("");
-    setTab(0);
-  };
-
   return (
-    <div className="page">
-      <div className="page-head">
-        <h1>Voices</h1>
-        <Link href="/clone" className="btn main small">
-          Copy a voice
-        </Link>
+    <View title="Voice library" actions={copyLink}>
+      <div className={shown ? "split" : "contents"}>
+        <div className="work">
+          <div className="col">
+            <Browse open={setShown} chosen={shown?.id} empty={copyLink} />
+          </div>
+        </div>
+        {shown && (
+          <Details
+            key={shown.id}
+            first={shown}
+            close={() => setShown(undefined)}
+            edit={setEditing}
+          />
+        )}
       </div>
-      <div className="tools">
-        <input
-          className="field"
-          type="search"
-          placeholder="Search by name or sound"
-          aria-label="Search voices"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
+      {editing && (
+        <Edit
+          voice={editing}
+          close={() => setEditing(undefined)}
+          gone={() => setShown(undefined)}
         />
-        <select
-          className="field"
-          aria-label="Language"
-          value={language}
-          onChange={(e) => setLanguage(e.target.value)}
-        >
-          <option value="">Every language</option>
-          {spoken.map((l) => (
-            <option key={l.code} value={l.code}>
-              {l.name}
-            </option>
-          ))}
-        </select>
-        {/* biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields. */}
-        <div className="chips" role="group" aria-label="Show">
-          {TABS.map(([name], i) => (
-            <button
-              key={name}
-              type="button"
-              className="chip"
-              aria-pressed={i === tab}
-              onClick={() => setTab(i)}
-            >
-              {name}
-            </button>
-          ))}
-        </div>
-      </div>
-      {list.error && <Trouble>{say(list.error)}</Trouble>}
-      {voices.length > 0 ? (
-        <div className="cards">
-          {voices.map((v) => (
-            <Card key={v.id} voice={v} edit={() => setEditing(v)} />
-          ))}
-        </div>
-      ) : list.isPending || list.isPlaceholderData || list.error ? null : tab === 1 &&
-        !search &&
-        !language ? (
-        <Empty
-          title="No voices of your own yet"
-          action={
-            <Link href="/clone" className="btn main">
-              Copy my voice
-            </Link>
-          }
-        >
-          It takes about ten seconds of talking to make one.
-        </Empty>
-      ) : tab === 2 && !search && !language ? (
-        <Empty title="No favourites yet" face={look("rose")}>
-          Tap the heart on a voice to keep it here.
-        </Empty>
-      ) : (
-        <Empty
-          title="Nothing matches that"
-          face={look("night")}
-          action={
-            <button type="button" className="btn ghost" onClick={clear}>
-              Show every voice
-            </button>
-          }
-        >
-          Try fewer words or another language.
-        </Empty>
       )}
-      {list.hasNextPage && (
-        <button
-          type="button"
-          className="btn ghost justify-self-center"
-          disabled={list.isFetchingNextPage}
-          onClick={() => list.fetchNextPage()}
-        >
-          {list.isFetchingNextPage ? "Finding more…" : "Show more voices"}
-        </button>
-      )}
-      {editing && <Edit voice={editing} close={() => setEditing(undefined)} />}
-    </div>
+    </View>
   );
 }
 
-function Card({ voice, edit }: { voice: Voice; edit: () => void }) {
-  const mine = voice.owner === "mine";
-  const face = lookOf(voice);
-  const router = useRouter();
-  const client = useQueryClient();
+function Details({
+  first,
+  close,
+  edit,
+}: {
+  first: Voice;
+  close: () => void;
+  edit: (voice: Voice) => void;
+}) {
+  const voice = useVoice(first.id).data ?? first;
   const { change, toast } = useDesk();
-  const [loved, setLoved] = useState(voice.favourite);
-  useEffect(() => setLoved(voice.favourite), [voice.favourite]);
-  const love = async () => {
-    setLoved(!loved);
-    try {
-      await send(loved ? "DELETE" : "PUT", `/voices/${voice.id}/favourite`);
-      await client.invalidateQueries({ queryKey: ["voices"] });
-    } catch (error) {
-      setLoved(loved);
-      toast(say(error));
-    }
-  };
+  const router = useRouter();
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true });
+    if (matchMedia("(max-width: 899px)").matches) box.current?.scrollIntoView();
+  }, []);
+  const copy = () =>
+    navigator.clipboard.writeText(voice.id).then(
+      () => toast("Voice ID copied."),
+      () => toast("Copying is blocked here. Select the ID instead."),
+    );
   return (
-    <article className="card" style={{ background: face.ground }}>
-      <Portrait look={face} className="face" />
-      {mine ? (
-        <button type="button" className="corner" aria-label={`Change ${voice.name}`} onClick={edit}>
-          <Icon name="more" />
-        </button>
-      ) : (
-        <button
-          type="button"
-          className="corner"
-          aria-pressed={loved}
-          aria-label={`Favourite ${voice.name}`}
-          onClick={love}
-        >
-          <Icon name="heart" />
-        </button>
-      )}
-      <h2>{voice.name}</h2>
-      <p>
-        {mine ? "Your voice" : voice.description} {!mine && <br />}
-        {!mine && languageName(voice.language)}
-      </p>
-      <div className="acts">
-        <PlayButton
-          small
-          id={voice.id}
-          source={`/api/v1/voices/${voice.id}/sample`}
-          name={voice.name}
-        />
-        <button
-          type="button"
-          className="btn light small"
-          onClick={() => {
-            change({ voice: voice.id });
-            router.push("/speak");
-          }}
-        >
-          Use
+    <aside
+      ref={box}
+      tabIndex={-1}
+      className="aside first outline-none"
+      aria-label={`About ${voice.name}`}
+    >
+      <div className="flex justify-end gap-1">
+        {voice.owner === "library" ? (
+          <Save voice={voice} />
+        ) : (
+          <button type="button" className="btn plain" onClick={() => edit(voice)}>
+            Edit
+          </button>
+        )}
+        <button type="button" className="tap" aria-label="Close details" onClick={close}>
+          <Icon name="close" />
         </button>
       </div>
-    </article>
+      <div className="card-top">
+        <Hear voice={voice} />
+        <h2>{voice.name}</h2>
+        <p className="lead">{voice.tagline || (voice.owner === "mine" ? "Your voice" : "")}</p>
+      </div>
+      <button
+        type="button"
+        className="btn main"
+        onClick={() => {
+          change({ voice: voice.id });
+          router.push("/speak");
+        }}
+      >
+        Use in Text to speech
+      </button>
+      <dl className="facts">
+        {voice.description && voice.description !== about({ ...voice, description: "" }) && (
+          <>
+            <dt>Description</dt>
+            <dd>{voice.description}</dd>
+          </>
+        )}
+        <dt>Language</dt>
+        <dd>{languageName(voice.language)}</dd>
+        {voice.gender && (
+          <>
+            <dt>Gender</dt>
+            <dd>{genderName(voice.gender)}</dd>
+          </>
+        )}
+        <dt>Voice ID</dt>
+        <dd className="flex items-start gap-1">
+          <code className="flex-1 pt-0.5">{voice.id}</code>
+          <button type="button" className="tap -my-2" aria-label="Copy voice ID" onClick={copy}>
+            <Icon name="copy" />
+          </button>
+        </dd>
+      </dl>
+    </aside>
   );
 }
 
@@ -206,6 +141,7 @@ export function Colours({ value, choose }: { value: string; choose: (id: string)
           key={id}
           type="button"
           aria-label={name}
+          title={name}
           aria-pressed={id === value}
           onClick={() => choose(id)}
         >
@@ -218,9 +154,10 @@ export function Colours({ value, choose }: { value: string; choose: (id: string)
   );
 }
 
-function Edit({ voice, close }: { voice: Voice; close: () => void }) {
+function Edit({ voice, close, gone }: { voice: Voice; close: () => void; gone: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState(voice.name);
+  const [description, setDescription] = useState(voice.description);
   const [colours, setColours] = useState(voice.look || "tangerine");
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -235,7 +172,7 @@ function Edit({ voice, close }: { voice: Voice; close: () => void }) {
     try {
       await doing();
       await client.invalidateQueries({ queryKey: ["voices"] });
-      client.removeQueries({ queryKey: ["voice", voice.id] });
+      await client.invalidateQueries({ queryKey: ["voice", voice.id] });
       toast(done);
       box.current?.close();
     } catch (error) {
@@ -246,7 +183,12 @@ function Edit({ voice, close }: { voice: Voice; close: () => void }) {
   const save = (event: FormEvent) => {
     event.preventDefault();
     void work(
-      () => send("PATCH", `/voices/${voice.id}`, { name: name.trim(), look: colours }),
+      () =>
+        send("PATCH", `/voices/${voice.id}`, {
+          name: name.trim(),
+          description: description.trim(),
+          look: colours,
+        }),
       "Saved.",
     );
   };
@@ -255,30 +197,31 @@ function Edit({ voice, close }: { voice: Voice; close: () => void }) {
       stop();
       await send("DELETE", `/voices/${voice.id}`);
       if (chosen === voice.id) change({ voice: undefined });
+      gone();
+      client.removeQueries({ queryKey: ["voice", voice.id] });
     }, `${voice.name} is deleted.`);
 
   return (
     <dialog ref={box} className="window" aria-labelledby="edit-title" onClose={close}>
       {sure ? (
         <div>
-          <h1 id="edit-title">Delete {voice.name}?</h1>
-          <p>
-            The voice is gone for good, and nobody can speak with it again. Things you made with it
-            stay in your library.
+          <h2 id="edit-title">Delete {voice.name}?</h2>
+          <p className="lead">
+            This can’t be undone. Audio you already made with this voice stays in your history.
           </p>
           <Trouble>{problem}</Trouble>
-          <div className="row">
-            <button type="button" className="btn main" onClick={() => setSure(false)}>
+          <div className="row justify-end">
+            <button type="button" className="btn ghost" onClick={() => setSure(false)}>
               Keep it
             </button>
             <button type="button" className="btn bad" disabled={busy} onClick={remove}>
-              Delete for good
+              Delete voice
             </button>
           </div>
         </div>
       ) : (
         <form onSubmit={save}>
-          <h1 id="edit-title">Change this voice</h1>
+          <h2 id="edit-title">Edit voice</h2>
           <label className="knob">
             <span className="label">Name</span>
             <input
@@ -289,20 +232,30 @@ function Edit({ voice, close }: { voice: Voice; close: () => void }) {
               onChange={(e) => setName(e.target.value)}
             />
           </label>
+          <label className="knob">
+            <span className="label">Description</span>
+            <input
+              className="field"
+              value={description}
+              maxLength={300}
+              placeholder="Optional"
+              onChange={(e) => setDescription(e.target.value)}
+            />
+          </label>
           <div className="knob">
             <span className="label">Colours</span>
             <Colours value={colours} choose={setColours} />
           </div>
           <Trouble>{problem}</Trouble>
           <div className="row">
-            <button type="submit" className="btn main" disabled={busy || !name.trim()}>
-              Save changes
+            <button type="button" className="btn bad mr-auto" onClick={() => setSure(true)}>
+              Delete
             </button>
             <button type="button" className="btn ghost" onClick={() => box.current?.close()}>
               Cancel
             </button>
-            <button type="button" className="btn bad small ml-auto" onClick={() => setSure(true)}>
-              Delete
+            <button type="submit" className="btn main" disabled={busy || !name.trim()}>
+              Save
             </button>
           </div>
         </form>

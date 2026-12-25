@@ -16,13 +16,16 @@ import { makeClient, useMe } from "@/lib/api";
 import { number } from "@/lib/languages";
 import { stop, useSound } from "@/lib/sound";
 import { Icon, type IconName } from "./icons";
+import { setTheme } from "./theme";
 
 /** What someone was doing. Kept in this browser, so nothing typed is lost. */
 interface Work {
   draft: string;
   voice?: string;
   speed: number;
+  volume: number;
   feeling: string;
+  format: "mp3" | "wav";
 }
 interface Desk extends Work {
   ready: boolean;
@@ -36,19 +39,52 @@ export function useDesk() {
   return desk;
 }
 
-const SCREENS: { path: string; name: string; icon: IconName; late?: boolean }[] = [
-  { path: "/speak", name: "Speak", icon: "speak" },
-  { path: "/voices", name: "Voices", icon: "voices" },
-  { path: "/clone", name: "Clone", icon: "clone" },
-  { path: "/library", name: "Library", icon: "library" },
-  { path: "/transcribe", name: "Transcribe", icon: "write", late: true },
-  { path: "/plan", name: "Plan", icon: "plan", late: true },
+type Screen = { path: string; name: string; icon: IconName; short?: string };
+const MENU: [string, Screen[]][] = [
+  [
+    "Create",
+    [
+      { path: "/speak", name: "Text to speech", icon: "speak", short: "Speak" },
+      { path: "/transcribe", name: "Speech to text", icon: "write" },
+    ],
+  ],
+  [
+    "Voices",
+    [
+      { path: "/voices", name: "Voice library", icon: "voices", short: "Voices" },
+      { path: "/clone", name: "Clone a voice", icon: "clone", short: "Clone" },
+    ],
+  ],
+  [
+    "Manage",
+    [
+      { path: "/library", name: "History", icon: "clock", short: "History" },
+      { path: "/keys", name: "API keys", icon: "key" },
+      { path: "/usage", name: "Usage", icon: "chart" },
+      { path: "/plan", name: "Plan", icon: "plan" },
+    ],
+  ],
 ];
+const SCREENS = MENU.flatMap(([, screens]) => screens);
 
-export function Studio({ owner, children }: { owner: string; children: ReactNode }) {
+export interface Account {
+  workspace: string;
+  name: string;
+  detail: string;
+  photo?: string;
+  theme: string;
+}
+
+export function Studio({ account, children }: { account: Account; children: ReactNode }) {
   const [client] = useState(makeClient);
-  const place = `vocabbia:${owner}`; // Two people can share one browser.
-  const [work, setWork] = useState<Work>({ draft: "", speed: 1, feeling: "" });
+  const place = `vocabbia:${account.workspace}`; // Two people can share one browser.
+  const [work, setWork] = useState<Work>({
+    draft: "",
+    speed: 1,
+    volume: 1,
+    feeling: "",
+    format: "mp3",
+  });
   const [ready, setReady] = useState(false);
   const [notice, setNotice] = useState<{ message: string; undo?: () => void }>();
   const bubble = useRef<HTMLDivElement>(null);
@@ -80,25 +116,25 @@ export function Studio({ owner, children }: { owner: string; children: ReactNode
   return (
     <QueryClientProvider client={client}>
       <DeskContext value={desk}>
-        <div className="studio">
-          <Side />
-          <main id="main" className="screen">
+        <div className="app">
+          <Menu account={account} />
+          <main id="main" className="min-w-0">
             {children}
           </main>
-        </div>
-        <div ref={bubble} popover="manual" className="toast">
-          <span role="status">{notice?.message}</span>
-          {notice?.undo && (
-            <button
-              type="button"
-              onClick={() => {
-                notice.undo?.();
-                bubble.current?.hidePopover();
-              }}
-            >
-              Undo
-            </button>
-          )}
+          <div ref={bubble} popover="manual" className="toast">
+            <span role="status">{notice?.message}</span>
+            {notice?.undo && (
+              <button
+                type="button"
+                onClick={() => {
+                  notice.undo?.();
+                  bubble.current?.hidePopover();
+                }}
+              >
+                Undo
+              </button>
+            )}
+          </div>
         </div>
         <SoundTrouble />
       </DeskContext>
@@ -115,72 +151,147 @@ function SoundTrouble() {
   return null;
 }
 
-function Side() {
+function Menu({ account }: { account: Account }) {
   const path = usePathname();
-  const sheet = useRef<HTMLDivElement>(null);
+  const pages = useRef<HTMLDivElement>(null);
   const { data: me } = useMe();
   useEffect(() => {
     if (me && !me.plan) location.assign("/unlock"); // It ended while this tab was open.
   }, [me]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the screen changes.
   useEffect(() => {
-    if (sheet.current?.matches(":popover-open")) sheet.current.hidePopover();
+    if (pages.current?.matches(":popover-open")) pages.current.hidePopover();
     return stop; // Leaving a screen stops its sound.
   }, [path]);
-  const link = (s: (typeof SCREENS)[number]) => (
-    <Link
-      key={s.path}
-      href={s.path}
-      className={s.late ? "late" : ""}
-      aria-current={path === s.path ? "page" : undefined}
-    >
+  const link = (s: Screen, name = s.name) => (
+    <Link key={s.path} href={s.path} aria-current={path === s.path ? "page" : undefined}>
       <Icon name={s.icon} />
-      {s.name}
+      {name}
     </Link>
   );
   return (
-    <aside className="side">
-      <Link href="/speak" className="logo px-3 font-logo text-3xl leading-none">
+    <aside className="menu">
+      <Link href="/speak" className="logo font-logo leading-none">
         Vocabbia
       </Link>
       <nav aria-label="Studio">
-        {SCREENS.map(link)}
-        <button type="button" className="more" popoverTarget="more">
+        {MENU.map(([title, screens]) => (
+          <div key={title} className="contents">
+            <p>{title}</p>
+            {screens.map((s) => link(s))}
+          </div>
+        ))}
+      </nav>
+      <nav className="tabs" aria-label="Main screens">
+        {SCREENS.filter((s) => s.short).map((s) => link(s, s.short))}
+        <button type="button" popoverTarget="pages">
           <Icon name="more" />
           More
         </button>
       </nav>
-      <div ref={sheet} id="more" popover="auto" className="sheet">
-        {SCREENS.filter((s) => s.late).map((s) => link({ ...s, late: false }))}
-      </div>
-      {me?.plan && (
-        <Link href="/plan" className="meter">
-          <small>Credits left</small>
-          <b>{number(me.credits.available)}</b>
-          <span className="bar" aria-hidden="true">
-            <i style={{ width: `${(me.credits.available / me.plan.monthly_credits) * 100}%` }} />
+      <div className="foot">
+        {me?.plan && (
+          <Link href="/usage" className="credits">
+            <span>
+              Credits left <b>{number(me.credits.available)}</b>
+            </span>
+            <span className="bar" aria-hidden="true">
+              <i style={{ width: `${(me.credits.available / me.plan.monthly_credits) * 100}%` }} />
+            </span>
+          </Link>
+        )}
+        <button type="button" className="me" popoverTarget="pages" aria-label="Your account">
+          <Photo account={account} />
+          <span className="who">
+            <span className="clip font-semibold">{account.name}</span>
+            <small>{me?.plan ? `${me.plan.name} plan` : account.detail}</small>
           </span>
-          <small>{day(me.plan.period_ends_at)}</small>
-        </Link>
-      )}
+          <Icon name="open" />
+        </button>
+      </div>
+      <div ref={pages} id="pages" popover="auto" className="pages">
+        <div className="only-phone">{SCREENS.filter((s) => !s.short).map((s) => link(s))}</div>
+        {link({ path: "/settings", name: "Settings", icon: "gear" })}
+        <Themes theme={account.theme} />
+        <SignOut />
+      </div>
     </aside>
   );
 }
-const day = (date: string) =>
-  `Until ${new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}`;
+
+export const Photo = ({ account }: { account: Account }) =>
+  account.photo ? (
+    // biome-ignore lint/performance/noImgElement: a small picture from Telegram, already the right size.
+    <img className="photo" src={account.photo} alt="" referrerPolicy="no-referrer" />
+  ) : (
+    <span className="photo" aria-hidden="true">
+      {[...account.name][0]?.toUpperCase()}
+    </span>
+  );
+
+export function Themes({ theme }: { theme: string }) {
+  const [now, setNow] = useState(theme);
+  const choose = (next: "system" | "light" | "dark") => {
+    setNow(next);
+    const root = document.documentElement;
+    if (next === "system") delete root.dataset.theme;
+    else root.dataset.theme = next;
+    void setTheme(next);
+  };
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields.
+    <div className="themes" role="group" aria-label="Appearance">
+      {(["system", "light", "dark"] as const).map((t) => (
+        <button key={t} type="button" aria-pressed={now === t} onClick={() => choose(t)}>
+          {t === "system" ? "System" : t === "light" ? "Light" : "Dark"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const SignOut = () => (
+  <form action="/sign-out" method="post">
+    <button type="submit">
+      <Icon name="out" />
+      Sign out
+    </button>
+  </form>
+);
+
+/** The frame of one screen: its name and actions on top, the work below. */
+export function View({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="view">
+      <header className="head">
+        <h1>{title}</h1>
+        {actions}
+      </header>
+      {children}
+    </div>
+  );
+}
 
 /** Screens that make things wait here for the plan's limits. */
 export function WithPlan({ children }: { children: ReactNode }) {
   const { data: me, error, refetch } = useMe();
   if (error && !me)
     return (
-      <div className="page">
+      <div className="grid min-h-[60svh] place-content-center justify-items-center gap-3 p-6 text-center">
         <h1>Vocabbia isn’t answering</h1>
-        <p>Your work is safe. Check your connection and try again.</p>
-        <button type="button" className="btn main justify-self-start" onClick={() => refetch()}>
+        <p className="lead">Your work is safe. Check your connection and try again.</p>
+        <button type="button" className="btn main" onClick={() => refetch()}>
           Try again
         </button>
       </div>
     );
-  return me?.plan ? children : null; // Without a plan, Side has already begun to leave.
+  return me?.plan ? children : null; // Without a plan, the menu has already begun to leave.
 }

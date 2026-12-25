@@ -324,12 +324,8 @@ func (c *Core) RefreshLibrary(ctx context.Context) error {
 		listed := make([]string, 0, len(voices))
 		for _, v := range voices {
 			language, _, _ := strings.Cut(strings.ReplaceAll(v.Language, "_", "-"), "-")
-			about := v.Description
-			if about == "" {
-				about = v.Tagline
-			}
 			if err := q.SaveLibraryVoice(ctx, dbgen.SaveLibraryVoiceParams{
-				ProviderVoiceID: v.ID, Name: v.Name, Description: about, Language: language, Gender: v.Gender,
+				ProviderVoiceID: v.ID, Name: v.Name, Tagline: v.Tagline, Description: v.Description, Language: language, Gender: v.Gender,
 			}); err != nil {
 				return err
 			}

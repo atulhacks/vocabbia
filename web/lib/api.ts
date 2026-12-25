@@ -4,6 +4,7 @@ import { QueryClient, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 export interface Voice {
   id: string;
   name: string;
+  tagline?: string;
   description: string;
   language: string;
   gender?: string;
@@ -26,7 +27,9 @@ export interface Job {
 }
 export interface Me {
   plan: null | {
+    id: string;
     name: string;
+    api: boolean;
     monthly_credits: number;
     max_voices: number;
     max_characters_per_job: number;
@@ -110,6 +113,7 @@ export const useVoice = (id?: string) =>
 export interface VoiceQuery {
   search?: string;
   language?: string;
+  gender?: string;
   owner?: "" | "library" | "mine";
   favourites?: boolean;
   limit?: number;

@@ -22,7 +22,8 @@ type Secrets struct {
 	Internal string // the website and the bot
 	Admin    string // whoever runs Vocabbia
 	SignIn   signin.Clients
-	Anyone   bool // sign in as anyone, with no password: only on a developer's computer
+	Address  string // where developers reach this API
+	Anyone   bool   // sign in as anyone, with no password: only on a developer's computer
 }
 
 // Checks say whether each part we depend on is working.

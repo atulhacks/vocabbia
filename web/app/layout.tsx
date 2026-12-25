@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Anek_Devanagari, Modak } from "next/font/google";
+import { Anek_Devanagari, Hanken_Grotesk, Modak } from "next/font/google";
+import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
 
@@ -8,6 +9,8 @@ const anek = Anek_Devanagari({
   axes: ["wdth"],
   variable: "--font-anek",
 });
+// The studio is small, dense text, which Anek is too tall for. Anek still draws Devanagari there.
+const work = Hanken_Grotesk({ subsets: ["latin", "latin-ext"], variable: "--font-work" });
 const modak = Modak({ weight: "400", subsets: ["latin"], variable: "--font-modak" });
 
 export const metadata: Metadata = {
@@ -22,9 +25,14 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const theme = (await cookies()).get("theme")?.value;
   return (
-    <html lang="en" className={`${anek.variable} ${modak.variable}`}>
+    <html
+      lang="en"
+      data-theme={theme === "light" || theme === "dark" ? theme : undefined}
+      className={`${anek.variable} ${work.variable} ${modak.variable}`}
+    >
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

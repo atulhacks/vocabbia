@@ -16,12 +16,13 @@ import {
   voicesPath,
 } from "@/lib/api";
 import { count, guess, languageName, number, spoken } from "@/lib/languages";
-import { bia, lookOf } from "@/lib/looks";
+import { lookOf } from "@/lib/looks";
 import { play, stop, unlock, useSound } from "@/lib/sound";
-import { BiaStage, Portrait } from "../bia";
+import { Portrait } from "../bia";
 import { Icon } from "../icons";
 import { PlayButton, Track, Trouble, Words } from "../parts";
-import { useDesk, WithPlan } from "../studio";
+import { useDesk, View, WithPlan } from "../studio";
+import { about, Browse } from "../voices";
 
 const LIVE = 5000; // Longer scripts are made in the background.
 const EXAMPLES = [
@@ -35,13 +36,18 @@ const EXAMPLES = [
   ],
   ["Hindi", "नमस्ते! आज की ताज़ा मिठाइयाँ तैयार हैं। जल्दी आइए।"],
 ] as const;
-const FEELINGS = [
+const EMOTIONS = [
   ["", "Natural"],
+  ["neutral", "Neutral"],
   ["happy", "Happy"],
   ["excited", "Excited"],
-  ["calm", "Calm"],
   ["curious", "Curious"],
+  ["calm", "Calm"],
+  ["sympathetic", "Sympathetic"],
+  ["surprised", "Surprised"],
   ["sad", "Sad"],
+  ["angry", "Angry"],
+  ["scared", "Scared"],
 ] as const;
 
 export const Speak = () => (
@@ -50,26 +56,23 @@ export const Speak = () => (
   </WithPlan>
 );
 
-/** Your own voices first, then favourites, then a few that suit your language. */
-function usePicks(current?: Voice) {
-  const { data } = useQuery({
-    queryKey: ["voices", "picks"],
+/** Until someone picks a voice: their own, or a saved one, or one that suits their language. */
+const useFirstVoice = () =>
+  useQuery({
+    queryKey: ["voices", "first"],
     queryFn: async () => {
       const home = navigator.languages.some((l) => l.startsWith("hi")) ? "hi" : "en";
-      const lists = await Promise.all(
-        [
-          { owner: "mine" as const, limit: 6 },
-          { favourites: true, limit: 6 },
-          { owner: "library" as const, language: home, limit: 6 },
-          { owner: "library" as const, language: home === "hi" ? "en" : "hi", limit: 3 },
-        ].map((q) => get<Page<Voice>>(voicesPath(q))),
-      );
-      return [...new Map(lists.flatMap((l) => l.items).map((v) => [v.id, v])).values()];
+      for (const q of [
+        { owner: "mine" as const },
+        { favourites: true },
+        { owner: "library" as const, language: home },
+      ]) {
+        const [first] = (await get<Page<Voice>>(voicesPath({ ...q, limit: 1 }))).items;
+        if (first) return first;
+      }
+      return null;
     },
-  });
-  if (current && data && !data.some((v) => v.id === current.id)) return [current, ...data];
-  return data ?? [];
-}
+  }).data ?? undefined;
 
 interface Made {
   id: string;
@@ -79,18 +82,19 @@ interface Made {
 }
 
 function Desk() {
-  const { draft, voice: chosen, speed, feeling, change, ready } = useDesk();
+  const { draft, voice: chosen, speed, volume, feeling, format, change, ready, toast } = useDesk();
   const { data: me } = useMe();
   const client = useQueryClient();
   const sound = useSound();
   const known = useVoice(chosen);
-  const picks = usePicks(known.data);
-  const voice = known.data ?? (chosen && !known.error ? undefined : picks[0]);
+  const first = useFirstVoice();
+  const voice = known.data ?? (chosen && !known.error ? undefined : first);
   const [language, setLanguage] = useState("");
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState("");
   const [made, setMade] = useState<Made>();
-  const [cheer, setCheer] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [more, setMore] = useState(false); // Phones show only the voice until asked.
   const box = useRef<HTMLTextAreaElement>(null);
   const key = useRef({ for: "", key: "" });
   const mounted = useRef(true);
@@ -121,26 +125,18 @@ function Desk() {
   const english = speaks === "en";
   const playing = sound.playing && sound.id === made?.id;
   const reading = playing && made?.text === text;
-  const mood = busy
-    ? "thinking"
-    : sound.playing
-      ? "speaking"
-      : problem
-        ? "oops"
-        : cheer
-          ? "happy"
-          : "idle";
-
   const go = async () => {
     if (!voice || busy) return;
     unlock();
     setProblem("");
-    setBusy("Making it…");
+    setBusy("Generating…");
     const body = {
       voice_id: voice.id,
       text,
       language: speaks,
       speed,
+      volume,
+      format,
       ...(english && feeling ? { emotion: feeling } : {}),
     };
     // Trying again after a lost connection must not cost twice, so the same words keep their key.
@@ -175,10 +171,7 @@ function Desk() {
       if (!mounted.current) return;
       setMade(fresh);
       setBusy("");
-      if (await play(fresh.id, fresh.source)) {
-        setCheer(true);
-        setTimeout(() => setCheer(false), 1400);
-      }
+      await play(fresh.id, fresh.source);
     } catch (error) {
       if (!mounted.current) return;
       setBusy("");
@@ -186,91 +179,149 @@ function Desk() {
     }
   };
 
+  const blocked = !cost || !voice || !!busy || cost > most || cost > credits;
   if (!ready) return null;
   return (
-    <div className="speak">
-      <div className="write">
-        <h1>What should {voice?.name ?? "Bia"} say?</h1>
-        <div className="script">
-          <textarea
-            ref={box}
-            className={cost > 400 ? "long" : ""}
-            aria-label="Words to speak"
-            placeholder="Type anything here…"
-            dir="auto"
-            value={draft}
-            style={{ visibility: reading ? "hidden" : undefined }}
-            onChange={(e) => {
-              change({ draft: e.target.value });
-              setProblem("");
-            }}
-          />
-          {reading && (
-            // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a shortcut. The Stop button does the same.
-            <div
-              className={`read ${cost > 400 ? "text-[20px]!" : ""}`}
+    <View
+      title="Text to speech"
+      actions={
+        <Link href="/library" className="btn plain">
+          <Icon name="clock" />
+          History
+        </Link>
+      }
+    >
+      <div className="split">
+        <div className="editor">
+          <div className="paper">
+            <textarea
+              ref={box}
+              aria-label="Script"
+              placeholder="Type or paste your script…"
               dir="auto"
-              onClick={() => {
-                stop();
-                setTimeout(() => box.current?.focus());
+              value={draft}
+              style={{ visibility: reading ? "hidden" : undefined }}
+              onChange={(e) => {
+                change({ draft: e.target.value });
+                setProblem("");
               }}
-            >
-              <Words text={made.text} playing />
-            </div>
-          )}
-        </div>
-        {(!text || EXAMPLES.some(([, t]) => t === text)) && (
-          // biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields.
-          <div className="chips" role="group" aria-label="Try an example">
-            {EXAMPLES.map(([name, words]) => (
-              <button
-                key={name}
-                type="button"
-                className="chip"
-                onClick={() => change({ draft: words })}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || blocked) return;
+                e.preventDefault();
+                void go();
+              }}
+            />
+            {reading && (
+              // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: a shortcut. The Stop button does the same.
+              <div
+                className="read"
+                dir="auto"
+                onClick={() => {
+                  stop();
+                  setTimeout(() => box.current?.focus());
+                }}
               >
-                {name}
-              </button>
-            ))}
+                <Words text={made.text} playing />
+              </div>
+            )}
           </div>
-        )}
-        <div className="knobs">
-          <fieldset className="knob" disabled={!english}>
-            <legend className="label mb-2">Feeling</legend>
-            <div className="chips">
-              {FEELINGS.map(([id, name]) => (
+          {!text && (
+            // biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields.
+            <div className="starters" role="group" aria-label="Try an example">
+              {EXAMPLES.map(([name, words]) => (
                 <button
-                  key={id}
+                  key={name}
                   type="button"
                   className="chip"
-                  aria-pressed={(english ? feeling : "") === id}
-                  onClick={() => change({ feeling: id })}
+                  onClick={() => change({ draft: words })}
                 >
                   {name}
                 </button>
               ))}
             </div>
-            {!english && (
-              <span className="hint">
-                Feelings only work in English for now. This is {languageName(speaks)}.
+          )}
+          <div>
+            <div className="send">
+              <Trouble>{problem}</Trouble>
+              <span className="cost">
+                {cost > most ? (
+                  <>
+                    <b>{number(cost)}</b> characters. Your plan allows {number(most)} at a time.
+                  </>
+                ) : cost > credits ? (
+                  <>
+                    Needs <b>{number(cost)}</b> credits. You have {number(credits)}.
+                  </>
+                ) : (
+                  <>
+                    <b>{number(cost)}</b> / {number(most)} characters
+                  </>
+                )}
               </span>
+              {draft && (
+                <button
+                  type="button"
+                  className="btn plain"
+                  onClick={() => {
+                    const before = draft;
+                    change({ draft: "" });
+                    toast("Script cleared.", () => change({ draft: before }));
+                    box.current?.focus();
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              <button type="button" className="btn main" disabled={blocked} onClick={go}>
+                {busy || "Generate"}
+              </button>
+            </div>
+            {shown && (
+              <div className="player">
+                <PlayButton id={shown.id} source={shown.source} name="the latest audio" />
+                <div className="about">
+                  <span className="clip" dir="auto">
+                    {shown.text}
+                  </span>
+                  <small>{shown.voice || "Latest audio"}</small>
+                </div>
+                <Track id={shown.id} />
+                <a
+                  className="tap"
+                  href={`/api/v1/jobs/${shown.id}/audio`}
+                  download={`vocabbia-${shown.id.slice(-6)}`}
+                  aria-label="Download"
+                  title="Download"
+                >
+                  <Icon name="down" />
+                </a>
+              </div>
             )}
-          </fieldset>
+          </div>
+        </div>
+
+        <aside className="aside first" aria-label="Settings">
           <div className="knob">
-            <label className="knob">
-              <span className="label">
-                Speed <output>{speed === 1 ? "Normal" : `${speed.toFixed(1)}×`}</output>
+            <span className="label">Voice</span>
+            <button type="button" className="choose" onClick={() => setPicking(true)}>
+              {voice && <Portrait look={lookOf(voice)} className="face" />}
+              <span className="grow">
+                <span className="clip font-semibold">{voice?.name ?? "Choose a voice"}</span>
+                {voice && <small className="clip">{about(voice)}</small>}
               </span>
-              <input
-                type="range"
-                min="0.6"
-                max="1.5"
-                step="0.1"
-                value={speed}
-                style={{ "--p": `${((speed - 0.6) / 0.9) * 100}%` } as React.CSSProperties}
-                onChange={(e) => change({ speed: Number(e.target.value) })}
-              />
-            </label>
+              <Icon name="open" />
+            </button>
+          </div>
+          <button
+            type="button"
+            className="btn ghost rest-open"
+            aria-expanded={more}
+            onClick={() => setMore(!more)}
+          >
+            <Icon name="gear" />
+            {more ? "Hide settings" : "Language, emotion and speed"}
+          </button>
+          <div className={`rest ${more ? "open" : ""}`}>
             <label className="knob">
               <span className="label">Language</span>
               <select
@@ -286,69 +337,151 @@ function Desk() {
                 ))}
               </select>
             </label>
-          </div>
-        </div>
-        <div className="contents">
-          <Trouble>{problem}</Trouble>
-          <div className="go-row">
-            <p>
-              {!cost ? (
-                "Type something to begin"
-              ) : cost > most ? (
-                <>
-                  That’s {number(cost)} letters. Your plan allows {number(most)} at a time.
-                </>
-              ) : cost > credits ? (
-                <>
-                  Needs {number(cost)} credits, and you have {number(credits)}
-                </>
-              ) : (
-                <>
-                  Uses <b>{number(cost)}</b> of your {number(credits)} credits
-                </>
-              )}
-            </p>
-            {cost > credits ? (
-              <Link href="/plan" className="btn main">
-                See my plan
-              </Link>
-            ) : (
+            <label className="knob">
+              <span className="label">Emotion</span>
+              <select
+                className="field"
+                value={english ? feeling : ""}
+                disabled={!english}
+                onChange={(e) => change({ feeling: e.target.value })}
+              >
+                {EMOTIONS.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+              {!english && <span className="hint">Works with English scripts only.</span>}
+            </label>
+            <Slider
+              name="Speed"
+              value={speed}
+              least={0.6}
+              most={1.5}
+              set={(speed) => change({ speed })}
+            />
+            <Slider
+              name="Volume"
+              value={volume}
+              least={0.5}
+              most={2}
+              set={(volume) => change({ volume })}
+            />
+            <label className="knob">
+              <span className="label">File format</span>
+              <select
+                className="field"
+                value={format}
+                onChange={(e) => change({ format: e.target.value as "mp3" | "wav" })}
+              >
+                <option value="mp3">MP3, smaller file</option>
+                <option value="wav">WAV, best quality</option>
+              </select>
+            </label>
+            {(speed !== 1 || volume !== 1 || feeling || format !== "mp3" || language) && (
               <button
                 type="button"
-                className="btn main"
-                disabled={!cost || !voice || !!busy || cost > most}
-                onClick={go}
+                className="btn plain justify-self-start"
+                onClick={() => {
+                  change({ speed: 1, volume: 1, feeling: "", format: "mp3" });
+                  setLanguage("");
+                }}
               >
-                {busy || "Speak it"}
+                Reset settings
               </button>
             )}
           </div>
-        </div>
+        </aside>
       </div>
-
-      <Booth voice={voice} picks={picks} mood={mood} />
-
-      {shown && (
-        <div className="dock">
-          <PlayButton id={shown.id} source={shown.source} name="the latest speech" />
-          <div className="dock-text">
-            <b className="clip" dir="auto">
-              {shown.text}
-            </b>
-            <span>{shown.voice || "The last thing you made"}</span>
-          </div>
-          <Track id={shown.id} />
-          <a
-            className="round soft"
-            href={`/api/v1/jobs/${shown.id}/audio`}
-            download={`vocabbia-${shown.id.slice(-6)}.mp3`}
-            aria-label="Save as MP3"
-          >
-            <Icon name="down" />
-          </a>
-        </div>
+      {picking && (
+        <Pick
+          chosen={voice?.id}
+          pick={(v) => change({ voice: v.id })}
+          close={() => setPicking(false)}
+        />
       )}
-    </div>
+    </View>
+  );
+}
+
+function Slider({
+  name,
+  value,
+  least,
+  most,
+  set,
+}: {
+  name: string;
+  value: number;
+  least: number;
+  most: number;
+  set: (value: number) => void;
+}) {
+  return (
+    <label className="knob">
+      <span className="label">
+        {name} <output>{value.toFixed(1)}×</output>
+      </span>
+      <input
+        type="range"
+        min={least}
+        max={most}
+        step="0.1"
+        value={value}
+        style={{ "--p": `${((value - least) / (most - least)) * 100}%` } as React.CSSProperties}
+        onChange={(e) => set(Number(e.target.value))}
+      />
+    </label>
+  );
+}
+
+function Pick({
+  chosen,
+  pick,
+  close,
+}: {
+  chosen?: string;
+  pick: (voice: Voice) => void;
+  close: () => void;
+}) {
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => box.current?.showModal(), []);
+  return (
+    <dialog
+      ref={box}
+      className="window big"
+      aria-labelledby="pick-title"
+      onClose={() => {
+        stop();
+        close();
+      }}
+    >
+      <div className="bar-top">
+        <h2 id="pick-title">Choose a voice</h2>
+        <button
+          type="button"
+          className="tap"
+          aria-label="Close"
+          onClick={() => box.current?.close()}
+        >
+          <Icon name="close" />
+        </button>
+      </div>
+      <div className="scroll">
+        <Browse
+          chosen={chosen}
+          open={(v) => {
+            pick(v);
+            box.current?.close();
+          }}
+          empty={
+            <Link href="/clone" className="btn main">
+              Clone a voice
+            </Link>
+          }
+        />
+      </div>
+    </dialog>
   );
 }
 
@@ -370,57 +503,4 @@ async function finished(id: string, tell: (done: string) => void) {
         : "Waiting for a turn…",
     );
   }
-}
-
-function Booth({
-  voice,
-  picks,
-  mood,
-}: {
-  voice?: Voice;
-  picks: Voice[];
-  mood: React.ComponentProps<typeof BiaStage>["mood"];
-}) {
-  const { change } = useDesk();
-  const look = voice ? lookOf(voice) : bia;
-  const [phone, setPhone] = useState(false);
-  useEffect(() => {
-    const small = matchMedia("(max-width: 899px)");
-    const see = () => setPhone(small.matches);
-    see();
-    small.addEventListener("change", see);
-    return () => small.removeEventListener("change", see);
-  }, []);
-  return (
-    <div className="booth" style={{ background: look.ground }}>
-      <BiaStage
-        look={look}
-        mood={mood}
-        {...(phone ? { near: 12.4, aim: 0.95, shift: 0.17, from: 1 } : { near: 10.6, aim: 1.2 })}
-      />
-      <div className="booth-top">
-        <b>{voice?.name}</b>
-        {voice && (
-          <span>{voice.owner === "mine" ? "Your voice" : languageName(voice.language)}</span>
-        )}
-      </div>
-      {/* biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields. */}
-      <div className="pick" role="group" aria-label="Voice">
-        {picks.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            aria-pressed={v.id === voice?.id}
-            aria-label={`${v.name}, ${languageName(v.language)}`}
-            onClick={() => change({ voice: v.id })}
-          >
-            <Portrait look={lookOf(v)} />
-          </button>
-        ))}
-        <Link href="/voices" className="all">
-          All voices
-        </Link>
-      </div>
-    </div>
-  );
 }

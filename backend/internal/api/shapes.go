@@ -27,6 +27,7 @@ func parseID(kind, id string) (uuid.UUID, error) {
 type Voice struct {
 	ID          string    `json:"id" example:"voice_0198c5b2-7f0e-7c11-9f4b-3a1f0a6b2c3d"`
 	Name        string    `json:"name"`
+	Tagline     string    `json:"tagline,omitempty" example:"Friendly guide"`
 	Description string    `json:"description"`
 	Language    string    `json:"language" example:"hi"`
 	Gender      string    `json:"gender,omitempty"`
@@ -41,7 +42,7 @@ func showVoice(v *dbgen.Voice, favourite bool) Voice {
 	if v.WorkspaceID != nil {
 		owner = "mine"
 	}
-	return Voice{publicID("voice", v.ID), v.Name, v.Description, v.Language, v.Gender, owner, favourite, v.Look, v.CreatedAt}
+	return Voice{publicID("voice", v.ID), v.Name, v.Tagline, v.Description, v.Language, v.Gender, owner, favourite, v.Look, v.CreatedAt}
 }
 
 // Job is one piece of work.

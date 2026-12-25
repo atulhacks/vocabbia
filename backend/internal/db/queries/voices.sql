@@ -10,7 +10,7 @@ SELECT sqlc.embed(voices), (f.voice_id IS NOT NULL)::boolean AS favourite
    AND (NOT @favourites::boolean OR f.voice_id IS NOT NULL)
    AND (@language::text = '' OR language = @language)
    AND (@gender::text = '' OR gender = @gender)
-   AND (@search::text = '' OR strpos(lower(name || ' ' || description), lower(@search)) > 0)
+   AND (@search::text = '' OR strpos(lower(name || ' ' || tagline || ' ' || description), lower(@search)) > 0)
    AND (@after_name::text = '' OR (lower(name), id) > (@after_name, @after_id::uuid))
  ORDER BY lower(name), id LIMIT @page_size;
 
@@ -53,10 +53,10 @@ UPDATE voices SET status = 'deleting', deleted_at = now()
 UPDATE voices SET status = 'deleted' WHERE provider_voice_id = @provider_voice_id::text AND status = 'deleting';
 
 -- name: SaveLibraryVoice :exec
-INSERT INTO voices (provider_voice_id, kind, name, description, language, gender, status)
-VALUES (@provider_voice_id::text, 'library', $1, $2, $3, $4, 'ready')
+INSERT INTO voices (provider_voice_id, kind, name, tagline, description, language, gender, status)
+VALUES (@provider_voice_id::text, 'library', @name, @tagline, @description, @language, @gender, 'ready')
 ON CONFLICT (provider, provider_voice_id) DO UPDATE
-   SET name = excluded.name, description = excluded.description, language = excluded.language,
+   SET name = excluded.name, tagline = excluded.tagline, description = excluded.description, language = excluded.language,
        gender = excluded.gender, status = 'ready', deleted_at = NULL
  WHERE voices.kind = 'library';
 

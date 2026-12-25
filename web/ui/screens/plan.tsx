@@ -1,51 +1,64 @@
 "use client";
 import { useMe } from "@/lib/api";
 import { number } from "@/lib/languages";
-import { Tower } from "../parts";
-import { WithPlan } from "../studio";
+import { View, WithPlan } from "../studio";
 
-export function Plan({ name }: { name: string }) {
+export const day = (date: string) =>
+  new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+
+export const Plan = () => (
+  <WithPlan>
+    <Current />
+  </WithPlan>
+);
+
+function Current() {
   const { data: me } = useMe();
   const plan = me?.plan;
+  if (!plan) return null;
   return (
-    <>
-      <WithPlan>
-        {me && plan && (
-          <div className="page">
-            <h1>Plan</h1>
-            <div className="plan-box">
-              <Tower all={plan.monthly_credits} left={me.credits.available} />
+    <View title="Plan">
+      <div className="work">
+        <div className="col thin">
+          <div>
+            <p className="lead">Current plan</p>
+            <h2 className="title">{plan.name}</h2>
+          </div>
+          <div className="sheet-box">
+            <div className="set">
               <div>
-                <p>
-                  You’re on <b>{plan.name}</b>
-                </p>
-                <p className="big">{number(me.credits.available)}</p>
-                <p>
-                  credits left of {number(plan.monthly_credits)}, until{" "}
-                  {new Date(plan.period_ends_at).toLocaleDateString("en-IN", {
-                    day: "numeric",
-                    month: "long",
-                  })}
-                  .
+                <h3>Credits</h3>
+                <p className="lead">
+                  {number(me.credits.available)} of {number(plan.monthly_credits)} left
                 </p>
               </div>
+              <p className="lead">Until {day(plan.period_ends_at)}</p>
             </div>
-            <p className="lead">
-              One credit says one letter, or writes down one second. You can keep {plan.max_voices}{" "}
-              voices of your own, and speak up to {number(plan.max_characters_per_job)} letters at a
-              time.
-            </p>
+            <span className="bar" aria-hidden="true">
+              <i style={{ width: `${(me.credits.available / plan.monthly_credits) * 100}%` }} />
+            </span>
           </div>
-        )}
-      </WithPlan>
-      <form action="/sign-out" method="post" className="page pt-0!">
-        <div className="row border-line border-t-2 pt-6">
-          <p className="mr-auto">Signed in as {name}</p>
-          <button type="submit" className="btn ghost small">
-            Sign out
-          </button>
+          <table>
+            <caption className="sr-only">What your plan includes</caption>
+            <tbody>
+              {[
+                ["Credits each month", number(plan.monthly_credits)],
+                ["Characters in one script", number(plan.max_characters_per_job)],
+                ["Cloned voices", number(plan.max_voices)],
+                ["API access", plan.api ? "Included" : "Creator and Studio plans"],
+              ].map(([name, value]) => (
+                <tr key={name}>
+                  <th scope="row">{name}</th>
+                  <td className="num">{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="hint">
+            One credit is one character of speech, or one second of transcription.
+          </p>
         </div>
-      </form>
-    </>
+      </div>
+    </View>
   );
 }

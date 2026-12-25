@@ -435,7 +435,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 }
 
 const listUsage = `-- name: ListUsage :many
-SELECT day::timestamptz AS day, sum(jobs)::bigint AS jobs, sum(credits)::bigint AS credits
+SELECT (day::timestamp AT TIME ZONE 'UTC')::timestamptz AS day, sum(jobs)::bigint AS jobs, sum(credits)::bigint AS credits
   FROM usage_daily WHERE workspace_id = $1 AND day > (now() AT TIME ZONE 'UTC')::date - $2::int
  GROUP BY day ORDER BY day
 `

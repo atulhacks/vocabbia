@@ -280,6 +280,7 @@ type Voice struct {
 	DeletedAt       *time.Time
 	Gender          string
 	Look            string
+	Tagline         string
 }
 
 type VoiceConsent struct {

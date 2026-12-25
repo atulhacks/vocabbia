@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "../ui/tokens.css";
 @import "../ui/studio.css";
+@import "../ui/app.css";
 
 @theme inline {
   --font-sans: var(--font-anek), system-ui, sans-serif;
@@ -12,6 +13,9 @@ body {
   color: var(--color-ink);
   font-size: 17px;
   line-height: 1.55;
+}
+body:has(.app) {
+  background: light-dark(#ffffff, #151017); /* The studio's own page colour, below short pages. */
 }
 @layer base {
   :focus-visible {

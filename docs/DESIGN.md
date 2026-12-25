@@ -94,6 +94,17 @@ Both fonts cover Devanagari and Latin, so Hindi looks as considered as English. 
 - Touch targets are at least 44 high. The daily bars in the usage chart are the exception: 24 wide on phones, full height.
 - Layout changes at 1080 and 899. Below 899 the side menu becomes a bottom bar.
 
+## The studio
+
+The front page, sign-in and unlock are big and playful. The studio is a tool people work in for hours, so it is calm and dense (`web/ui/app.css`):
+
+- A grouped menu on the left: Create, Voices, Manage. Credits and the account sit at its foot. Phones get five tabs, and the rest under More.
+- Every screen is a `View`: its name and main action in a bar on top, the work below. Settings and details open in a panel on the right.
+- Text is Hanken Grotesk at 15px, with Anek for Devanagari. Surfaces are nearly neutral. Tangerine is only for the one main action.
+- Lists are rows with search, filters and tabs. Pressing a voice's picture plays it, and pressing its name opens its details.
+- Bia is the picture of every voice, listens while someone records, and says hello in a new voice. She never takes the place of work.
+- Words are the ones people know from other voice tools: Text to speech, Clone a voice, History, Generate.
+
 ## Screens
 
 | Screen | Contents, in order | Empty state |

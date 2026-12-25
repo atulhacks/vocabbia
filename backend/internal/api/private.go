@@ -25,6 +25,12 @@ type Key struct {
 	CreatedAt   time.Time  `json:"created_at"`
 }
 
+// KeyList is every key that works, and where to use them.
+type KeyList struct {
+	Items   []Key  `json:"items" nullable:"false"`
+	Address string `json:"address"`
+}
+
 // registerInternal is for the website and the bot, which have already checked who is asking.
 func registerInternal(api huma.API, rules *core.Core, secrets Secrets) {
 	internal := huma.NewGroup(api, "/internal")
@@ -116,7 +122,7 @@ func registerInternal(api huma.API, rules *core.Core, secrets Secrets) {
 
 	huma.Register(internal, huma.Operation{
 		OperationID: "list-keys", Method: http.MethodGet, Path: "/workspaces/{id}/keys",
-	}, func(ctx context.Context, in *IDInput) (*body[list[Key]], error) {
+	}, func(ctx context.Context, in *IDInput) (*body[KeyList], error) {
 		who, err := enter(ctx, in.ID)
 		if err != nil {
 			return nil, explain(ctx, err)
@@ -125,7 +131,7 @@ func registerInternal(api huma.API, rules *core.Core, secrets Secrets) {
 		if err != nil {
 			return nil, explain(ctx, err)
 		}
-		return answer(list[Key]{Items: each(keys, func(k *dbgen.ListKeysRow) Key {
+		return answer(KeyList{Address: secrets.Address, Items: each(keys, func(k *dbgen.ListKeysRow) Key {
 			return Key{publicID("key", k.ID), k.Name, k.KeyHint, k.Scopes, k.CreditLimit, k.LastUsedAt, k.ExpiresAt, k.CreatedAt}
 		})}), nil
 	})

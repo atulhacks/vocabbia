@@ -69,6 +69,49 @@ const SHAPES = {
   close: <path {...line} strokeWidth="2.6" d="M6 6l12 12M18 6 6 18" />,
   check: <path {...line} strokeWidth="3" d="m5 12.5 4.5 4.5L19 7.5" />,
   warn: <path {...line} strokeWidth="2.4" d="M12 4 3 19.5h18zM12 10v4M12 17v.01" />,
+  search: (
+    <path
+      {...line}
+      strokeWidth="2.2"
+      d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 20 20"
+    />
+  ),
+  clock: (
+    <g {...line} strokeWidth="2.2">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </g>
+  ),
+  key: (
+    <g {...line} strokeWidth="2.2">
+      <circle cx="8" cy="15.5" r="4" />
+      <path d="m11 12.5 8-8M16 7.5l3 3" />
+    </g>
+  ),
+  chart: <path {...line} strokeWidth="2.4" d="M5 20v-6M12 20V4M19 20v-9" />,
+  gear: (
+    <g {...line} strokeWidth="2.2">
+      <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+      <circle cx="16" cy="7" r="2.6" />
+      <circle cx="8" cy="17" r="2.6" />
+    </g>
+  ),
+  out: (
+    <path
+      {...line}
+      strokeWidth="2.2"
+      d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M15 8l4 4-4 4M19 12H9"
+    />
+  ),
+  up: <path {...line} strokeWidth="2.4" d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 20h14" />,
+  open: <path {...line} strokeWidth="2.4" d="m8 10 4 4 4-4" />,
+  next: <path {...line} strokeWidth="2.4" d="m9.5 6 6 6-6 6" />,
+  copy: (
+    <g {...line} strokeWidth="2.2">
+      <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="3" />
+      <path d="M5.5 15.5A2 2 0 0 1 4 13.5v-7A2.5 2.5 0 0 1 6.5 4h7a2 2 0 0 1 2 1.5" />
+    </g>
+  ),
   down: <path {...line} strokeWidth="2.4" d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14" />,
 };
 export type IconName = keyof typeof SHAPES;

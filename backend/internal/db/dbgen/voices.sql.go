@@ -40,7 +40,7 @@ func (q *Queries) CountOwnVoices(ctx context.Context, workspaceID *uuid.UUID) (i
 
 const createVoice = `-- name: CreateVoice :one
 INSERT INTO voices (workspace_id, kind, name, description, language, look, status)
-VALUES ($1, 'instant_clone', $2, $3, $4, $5, 'creating') RETURNING id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look
+VALUES ($1, 'instant_clone', $2, $3, $4, $5, 'creating') RETURNING id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline
 `
 
 type CreateVoiceParams struct {
@@ -76,6 +76,7 @@ func (q *Queries) CreateVoice(ctx context.Context, arg CreateVoiceParams) (Voice
 		&i.DeletedAt,
 		&i.Gender,
 		&i.Look,
+		&i.Tagline,
 	)
 	return i, err
 }
@@ -105,7 +106,7 @@ func (q *Queries) FailStuckVoices(ctx context.Context) error {
 }
 
 const getVoice = `-- name: GetVoice :one
-SELECT id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look FROM voices WHERE id = $1 AND deleted_at IS NULL AND (workspace_id = $2 OR workspace_id IS NULL)
+SELECT id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline FROM voices WHERE id = $1 AND deleted_at IS NULL AND (workspace_id = $2 OR workspace_id IS NULL)
 `
 
 type GetVoiceParams struct {
@@ -133,6 +134,7 @@ func (q *Queries) GetVoice(ctx context.Context, arg GetVoiceParams) (Voice, erro
 		&i.DeletedAt,
 		&i.Gender,
 		&i.Look,
+		&i.Tagline,
 	)
 	return i, err
 }
@@ -154,14 +156,14 @@ func (q *Queries) IsFavourite(ctx context.Context, arg IsFavouriteParams) (bool,
 }
 
 const listVoices = `-- name: ListVoices :many
-SELECT voices.id, voices.workspace_id, voices.provider, voices.provider_voice_id, voices.kind, voices.source_voice_id, voices.name, voices.description, voices.language, voices.tags, voices.status, voices.created_at, voices.deleted_at, voices.gender, voices.look, (f.voice_id IS NOT NULL)::boolean AS favourite
+SELECT voices.id, voices.workspace_id, voices.provider, voices.provider_voice_id, voices.kind, voices.source_voice_id, voices.name, voices.description, voices.language, voices.tags, voices.status, voices.created_at, voices.deleted_at, voices.gender, voices.look, voices.tagline, (f.voice_id IS NOT NULL)::boolean AS favourite
   FROM voices LEFT JOIN voice_favourites f ON f.voice_id = voices.id AND f.workspace_id = $1::uuid
  WHERE deleted_at IS NULL AND status = 'ready' AND (voices.workspace_id = $1 OR voices.workspace_id IS NULL)
    AND ($2::text = '' OR ($2 = 'mine') = (voices.workspace_id IS NOT NULL))
    AND (NOT $3::boolean OR f.voice_id IS NOT NULL)
    AND ($4::text = '' OR language = $4)
    AND ($5::text = '' OR gender = $5)
-   AND ($6::text = '' OR strpos(lower(name || ' ' || description), lower($6)) > 0)
+   AND ($6::text = '' OR strpos(lower(name || ' ' || tagline || ' ' || description), lower($6)) > 0)
    AND ($7::text = '' OR (lower(name), id) > ($7, $8::uuid))
  ORDER BY lower(name), id LIMIT $9
 `
@@ -218,6 +220,7 @@ func (q *Queries) ListVoices(ctx context.Context, arg ListVoicesParams) ([]ListV
 			&i.Voice.DeletedAt,
 			&i.Voice.Gender,
 			&i.Voice.Look,
+			&i.Voice.Tagline,
 			&i.Favourite,
 		); err != nil {
 			return nil, err
@@ -285,29 +288,31 @@ func (q *Queries) RetireLibraryVoices(ctx context.Context, listed []string) (int
 }
 
 const saveLibraryVoice = `-- name: SaveLibraryVoice :exec
-INSERT INTO voices (provider_voice_id, kind, name, description, language, gender, status)
-VALUES ($5::text, 'library', $1, $2, $3, $4, 'ready')
+INSERT INTO voices (provider_voice_id, kind, name, tagline, description, language, gender, status)
+VALUES ($1::text, 'library', $2, $3, $4, $5, $6, 'ready')
 ON CONFLICT (provider, provider_voice_id) DO UPDATE
-   SET name = excluded.name, description = excluded.description, language = excluded.language,
+   SET name = excluded.name, tagline = excluded.tagline, description = excluded.description, language = excluded.language,
        gender = excluded.gender, status = 'ready', deleted_at = NULL
  WHERE voices.kind = 'library'
 `
 
 type SaveLibraryVoiceParams struct {
+	ProviderVoiceID string
 	Name            string
+	Tagline         string
 	Description     string
 	Language        string
 	Gender          string
-	ProviderVoiceID string
 }
 
 func (q *Queries) SaveLibraryVoice(ctx context.Context, arg SaveLibraryVoiceParams) error {
 	_, err := q.db.Exec(ctx, saveLibraryVoice,
+		arg.ProviderVoiceID,
 		arg.Name,
+		arg.Tagline,
 		arg.Description,
 		arg.Language,
 		arg.Gender,
-		arg.ProviderVoiceID,
 	)
 	return err
 }
@@ -332,7 +337,7 @@ func (q *Queries) StartDeletingVoice(ctx context.Context, arg StartDeletingVoice
 const updateVoice = `-- name: UpdateVoice :one
 UPDATE voices SET name = coalesce($3, name), description = coalesce($4, description),
                   look = coalesce($5, look)
- WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status = 'ready' RETURNING id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look
+ WHERE id = $1 AND workspace_id = $2 AND deleted_at IS NULL AND status = 'ready' RETURNING id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline
 `
 
 type UpdateVoiceParams struct {
@@ -368,6 +373,7 @@ func (q *Queries) UpdateVoice(ctx context.Context, arg UpdateVoiceParams) (Voice
 		&i.DeletedAt,
 		&i.Gender,
 		&i.Look,
+		&i.Tagline,
 	)
 	return i, err
 }
@@ -391,7 +397,7 @@ func (q *Queries) VoiceFailed(ctx context.Context, id uuid.UUID) error {
 }
 
 const voiceReady = `-- name: VoiceReady :one
-UPDATE voices SET status = 'ready', provider_voice_id = $2 WHERE id = $1 AND status = 'creating' RETURNING id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look
+UPDATE voices SET status = 'ready', provider_voice_id = $2 WHERE id = $1 AND status = 'creating' RETURNING id, workspace_id, provider, provider_voice_id, kind, source_voice_id, name, description, language, tags, status, created_at, deleted_at, gender, look, tagline
 `
 
 type VoiceReadyParams struct {
@@ -418,6 +424,7 @@ func (q *Queries) VoiceReady(ctx context.Context, arg VoiceReadyParams) (Voice, 
 		&i.DeletedAt,
 		&i.Gender,
 		&i.Look,
+		&i.Tagline,
 	)
 	return i, err
 }

@@ -73,7 +73,7 @@ ON CONFLICT (workspace_id, day, kind, source)
 DO UPDATE SET jobs = usage_daily.jobs + 1, credits = usage_daily.credits + excluded.credits;
 
 -- name: ListUsage :many
-SELECT day::timestamptz AS day, sum(jobs)::bigint AS jobs, sum(credits)::bigint AS credits
+SELECT (day::timestamp AT TIME ZONE 'UTC')::timestamptz AS day, sum(jobs)::bigint AS jobs, sum(credits)::bigint AS credits
   FROM usage_daily WHERE workspace_id = $1 AND day > (now() AT TIME ZONE 'UTC')::date - @days::int
  GROUP BY day ORDER BY day;
 

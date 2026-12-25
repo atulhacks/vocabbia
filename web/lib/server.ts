@@ -35,6 +35,7 @@ export const sessionToken = async () => (await cookies()).get(SESSION)?.value;
 
 export interface Person {
   name: string;
+  image?: string;
   email?: string; // Telegram does not share one.
   workspace_id: string;
   active: boolean; // Has a plan now.
@@ -61,6 +62,18 @@ export async function member(): Promise<Person> {
   if (!who.active) redirect("/unlock");
   return who;
 }
+
+/** What the studio's menu and settings show about this person. */
+export const account = async () => {
+  const who = await member();
+  return {
+    workspace: who.workspace_id,
+    name: who.name,
+    detail: who.email ?? "Telegram",
+    photo: who.image,
+    theme: (await cookies()).get("theme")?.value ?? "system",
+  };
+};
 
 export interface WaysIn {
   telegram_client_id?: string;

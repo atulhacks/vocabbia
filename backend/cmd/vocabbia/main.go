@@ -88,7 +88,8 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 		InternalKey string `env:"INTERNAL_KEY"`
 		AdminKey    string `env:"ADMIN_KEY"`
 		SignIn      signin.Clients
-		Anyone      bool `env:"DEV_SIGN_IN"` // Never set this on a real server.
+		Address     string `env:"RENDER_EXTERNAL_URL" envDefault:"http://localhost:4000"`
+		Anyone      bool   `env:"DEV_SIGN_IN"` // Never set this on a real server.
 	}]()
 	if err != nil {
 		return err
@@ -102,7 +103,7 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 	return web.Serve(ctx, log, settings.Port, api.New(log, api.Checks{
 		Database: pool.Ping,
 		Worker:   func(ctx context.Context) (bool, error) { return worker.Alive(ctx, pool) },
-	}, rules, api.Secrets{Internal: settings.InternalKey, Admin: settings.AdminKey, SignIn: settings.SignIn, Anyone: settings.Anyone}))
+	}, rules, api.Secrets{Internal: settings.InternalKey, Admin: settings.AdminKey, SignIn: settings.SignIn, Anyone: settings.Anyone, Address: settings.Address}))
 }
 
 func runWorker(ctx context.Context, log *slog.Logger) error {
