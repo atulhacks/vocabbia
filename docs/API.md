@@ -1,5 +1,7 @@
 # Vocabbia API
 
+This page is for us. Developers read the guides at `/docs` on the website, whose reference is drawn from `/openapi.json`.
+
 Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The reference docs are generated from the same schemas that validate requests, so they can't drift apart.
 
 ## Ways in
@@ -41,7 +43,7 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 
 `POST /speech/jobs` and `/jobs/{id}/audio` need file storage to be set up, as it is on the live service.
 
-**Later:** captions, pronunciations and accents, webhooks (phase 5).
+**Later:** captions, pronunciations and accents.
 
 Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a margin. Whether cloning and localizing use Cartesia credits isn't stated in the docs; phase 1 measures it before these stay at 0.
 
@@ -53,6 +55,7 @@ Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a mar
 - Later: `/admin/customers`, `/admin/plans`, `/admin/provider`, `/admin/reports`, `/admin/audit`.
 - `/internal/workspaces/{id}/billing`, `/checkout`: plans, payments and cancelling, for the website.
 - `/internal/telegram`, `/internal/library`, `/internal/stars` and `/internal/workspaces/{id}/stars`: who is talking to the bot, public voices, and Telegram Stars.
+- `/internal/workspaces/{id}/webhooks`: a customer's webhooks, their latest messages, and a test. Only the studio can change them, so a leaked key cannot send events elsewhere.
 - `/webhooks/razorpay`: signature checked against the raw body, saved, answered, then processed.
 
 ## Example
@@ -101,7 +104,7 @@ Every error has the same shape and says what to do next.
 - **Pages.** Lists return `next_cursor`. No page numbers, so nothing is skipped when new items arrive.
 - **Limits.** Per minute and at the same time, set by the plan. `429` includes `Retry-After`.
 - **IDs.** Prefixed: `voice_`, `job_`, `key_`, `ws_`. Cartesia's IDs are never shown.
-- **Webhooks.** Signed with HMAC-SHA256 and a timestamp, retried for 24 hours.
+- **Webhooks.** `job.succeeded` and `job.failed`, for long scripts made with a key. Signed the Standard Webhooks way, tried eight times in about a day, and stopped after five days without an answer.
 - **Versions.** Breaking changes go to `/v2`. Additions don't break `/v1`.
 
 ## Cartesia gateway

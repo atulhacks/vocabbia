@@ -59,7 +59,7 @@ const MENU: [string, Screen[]][] = [
     "Manage",
     [
       { path: "/library", name: "History", icon: "clock", short: "History" },
-      { path: "/keys", name: "API keys", icon: "key" },
+      { path: "/keys", name: "Developers", icon: "key" },
       { path: "/usage", name: "Usage", icon: "chart" },
       { path: "/plan", name: "Plan", icon: "plan" },
     ],

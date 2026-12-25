@@ -19,9 +19,9 @@ DELETE FROM speech_slots WHERE holder = $1;
 -- name: CreateJob :one
 -- Returns nothing when this idempotency key was already used.
 INSERT INTO jobs (id, workspace_id, api_key_id, kind, source, status, voice_id, title, input,
-                  idempotency_key, request_hash, started_at)
+                  idempotency_key, request_hash, background, started_at)
 VALUES (@id, @workspace_id, @api_key_id, @kind, @source, @status, @voice_id, @title, @input,
-        @idempotency_key, @request_hash, CASE WHEN @status = 'running' THEN now() END)
+        @idempotency_key, @request_hash, @status = 'queued', CASE WHEN @status = 'running' THEN now() END)
 ON CONFLICT (workspace_id, idempotency_key) DO NOTHING
 RETURNING id;
 
@@ -56,12 +56,12 @@ UPDATE jobs SET status = 'cancelled', finished_at = now(), credits_used = 0, ide
 -- name: SucceedJob :one
 UPDATE jobs SET status = 'succeeded', finished_at = now(), credits_used = $2, output_asset_id = $3
  WHERE id = $1 AND status IN ('queued', 'running')
-RETURNING workspace_id, kind, source;
+RETURNING *;
 
--- name: FailJob :execrows
+-- name: FailJob :one
 -- The idempotency key is given up, so the same request can be tried again.
 UPDATE jobs SET status = 'failed', finished_at = now(), credits_used = 0, error_code = $2, idempotency_key = NULL
- WHERE id = $1 AND status IN ('queued', 'running');
+ WHERE id = $1 AND status IN ('queued', 'running') RETURNING *;
 
 -- name: AttachAudio :exec
 UPDATE jobs SET output_asset_id = $2 WHERE id = $1;
@@ -75,6 +75,7 @@ DO UPDATE SET jobs = usage_daily.jobs + 1, credits = usage_daily.credits + exclu
 -- name: ListUsage :many
 SELECT (day::timestamp AT TIME ZONE 'UTC')::timestamptz AS day, sum(jobs)::bigint AS jobs, sum(credits)::bigint AS credits
   FROM usage_daily WHERE workspace_id = $1 AND day > (now() AT TIME ZONE 'UTC')::date - @days::int
+   AND (@source::text = '' OR source = @source)
  GROUP BY day ORDER BY day;
 
 -- name: StaleReservations :many

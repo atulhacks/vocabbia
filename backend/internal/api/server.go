@@ -85,6 +85,9 @@ func New(log *slog.Logger, checks Checks, rules *core.Core, secrets Secrets) htt
 		"Internal": {Type: "http", Scheme: "bearer"},
 		"Admin":    {Type: "http", Scheme: "bearer"},
 	}
+	if secrets.Address != "" {
+		settings.Servers = []*huma.Server{{URL: secrets.Address}} // The documentation takes the address from here.
+	}
 	api := humago.New(mux, settings)
 	registerHealth(api, checks)
 	if rules != nil {
@@ -94,6 +97,7 @@ func New(log *slog.Logger, checks Checks, rules *core.Core, secrets Secrets) htt
 		registerAdmin(api, rules, secrets)
 		registerBilling(api, rules, secrets)
 		registerTelegram(api, rules, secrets)
+		registerWebhooks(api, rules, secrets)
 		mux.HandleFunc("POST /webhooks/razorpay", paymentNotice(rules))
 	}
 

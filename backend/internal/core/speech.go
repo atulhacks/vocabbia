@@ -333,7 +333,7 @@ func (c *Core) replay(ctx context.Context, caller *Caller, job *dbgen.Job, forma
 
 // settle finishes a job and its credits in one step.
 func (c *Core) settle(ctx context.Context, id uuid.UUID, cost int64, asset *uuid.UUID) error {
-	return c.inTx(ctx, func(_ pgx.Tx, q *dbgen.Queries) error {
+	return c.inTx(ctx, func(tx pgx.Tx, q *dbgen.Queries) error {
 		if _, err := q.SettleCredits(ctx, dbgen.SettleCreditsParams{ID: id, Used: cost}); err != nil {
 			return err
 		}
@@ -344,7 +344,10 @@ func (c *Core) settle(ctx context.Context, id uuid.UUID, cost int64, asset *uuid
 		if err != nil {
 			return err
 		}
-		return q.CountUsage(ctx, dbgen.CountUsageParams{WorkspaceID: job.WorkspaceID, Kind: job.Kind, Source: job.Source, Credits: cost})
+		if err := q.CountUsage(ctx, dbgen.CountUsageParams{WorkspaceID: job.WorkspaceID, Kind: job.Kind, Source: job.Source, Credits: cost}); err != nil {
+			return err
+		}
+		return c.tell(ctx, tx, q, &job)
 	})
 }
 
@@ -363,12 +366,18 @@ func (c *Core) giveBack(ctx context.Context, id uuid.UUID, reason error) error {
 	}
 	ctx, cancel := finishing(ctx)
 	defer cancel()
-	err := c.inTx(ctx, func(_ pgx.Tx, q *dbgen.Queries) error {
+	err := c.inTx(ctx, func(tx pgx.Tx, q *dbgen.Queries) error {
 		if _, err := q.SettleCredits(ctx, dbgen.SettleCreditsParams{ID: id, Used: 0}); err != nil {
 			return err
 		}
-		_, err := q.FailJob(ctx, dbgen.FailJobParams{ID: id, ErrorCode: &code})
-		return err
+		job, err := q.FailJob(ctx, dbgen.FailJobParams{ID: id, ErrorCode: &code})
+		if missing(err) {
+			return nil // Finished before.
+		}
+		if err != nil {
+			return err
+		}
+		return c.tell(ctx, tx, q, &job)
 	})
 	if err != nil { // The minute check gives them back later.
 		c.log.Error("credits were not returned yet", "job", id, "problem", err.Error())

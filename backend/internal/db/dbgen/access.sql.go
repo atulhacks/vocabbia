@@ -364,9 +364,15 @@ func (q *Queries) ListAccessCodes(ctx context.Context) ([]ListAccessCodesRow, er
 }
 
 const listKeys = `-- name: ListKeys :many
-SELECT id, name, key_hint, scopes, credit_limit, last_used_at, expires_at, created_at
-  FROM api_keys WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY id DESC
+SELECT k.id, k.name, k.key_hint, k.scopes, k.credit_limit, k.last_used_at, k.expires_at, k.created_at,
+       (SELECT coalesce(sum(j.credits_used), 0) FROM jobs j WHERE j.api_key_id = k.id AND j.created_at >= $2)::bigint AS used
+  FROM api_keys k WHERE k.workspace_id = $1 AND k.revoked_at IS NULL ORDER BY k.id DESC
 `
+
+type ListKeysParams struct {
+	WorkspaceID uuid.UUID
+	Since       time.Time
+}
 
 type ListKeysRow struct {
 	ID          uuid.UUID
@@ -377,10 +383,11 @@ type ListKeysRow struct {
 	LastUsedAt  *time.Time
 	ExpiresAt   *time.Time
 	CreatedAt   time.Time
+	Used        int64
 }
 
-func (q *Queries) ListKeys(ctx context.Context, workspaceID uuid.UUID) ([]ListKeysRow, error) {
-	rows, err := q.db.Query(ctx, listKeys, workspaceID)
+func (q *Queries) ListKeys(ctx context.Context, arg ListKeysParams) ([]ListKeysRow, error) {
+	rows, err := q.db.Query(ctx, listKeys, arg.WorkspaceID, arg.Since)
 	if err != nil {
 		return nil, err
 	}
@@ -397,6 +404,7 @@ func (q *Queries) ListKeys(ctx context.Context, workspaceID uuid.UUID) ([]ListKe
 			&i.LastUsedAt,
 			&i.ExpiresAt,
 			&i.CreatedAt,
+			&i.Used,
 		); err != nil {
 			return nil, err
 		}

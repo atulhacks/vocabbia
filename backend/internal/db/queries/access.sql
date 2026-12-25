@@ -52,8 +52,9 @@ INSERT INTO api_keys (workspace_id, name, key_hash, key_hint, scopes, credit_lim
 VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, created_at;
 
 -- name: ListKeys :many
-SELECT id, name, key_hint, scopes, credit_limit, last_used_at, expires_at, created_at
-  FROM api_keys WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY id DESC;
+SELECT k.id, k.name, k.key_hint, k.scopes, k.credit_limit, k.last_used_at, k.expires_at, k.created_at,
+       (SELECT coalesce(sum(j.credits_used), 0) FROM jobs j WHERE j.api_key_id = k.id AND j.created_at >= @since)::bigint AS used
+  FROM api_keys k WHERE k.workspace_id = $1 AND k.revoked_at IS NULL ORDER BY k.id DESC;
 
 -- name: RevokeKey :execrows
 UPDATE api_keys SET revoked_at = now() WHERE id = $1 AND workspace_id = $2 AND revoked_at IS NULL;

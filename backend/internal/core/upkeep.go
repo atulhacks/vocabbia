@@ -19,6 +19,7 @@ func (c *Core) Upkeep(ctx context.Context) error {
 		c.queries.ForgetOldEvents(ctx),
 		c.queries.ForgetOldUpdates(ctx),
 		c.queries.DropOldBills(ctx),
+		c.queries.ForgetOldDeliveries(ctx),
 		c.returnLostCredits(ctx),
 		c.queries.FailStuckVoices(ctx),
 		c.queries.ForgetOldRequests(ctx),

@@ -119,9 +119,9 @@ func (q *Queries) CreateAsset(ctx context.Context, arg CreateAssetParams) (uuid.
 
 const createJob = `-- name: CreateJob :one
 INSERT INTO jobs (id, workspace_id, api_key_id, kind, source, status, voice_id, title, input,
-                  idempotency_key, request_hash, started_at)
+                  idempotency_key, request_hash, background, started_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, CASE WHEN $6 = 'running' THEN now() END)
+        $10, $11, $6 = 'queued', CASE WHEN $6 = 'running' THEN now() END)
 ON CONFLICT (workspace_id, idempotency_key) DO NOTHING
 RETURNING id
 `
@@ -207,9 +207,9 @@ func (q *Queries) ExpiredAssets(ctx context.Context) ([]ExpiredAssetsRow, error)
 	return items, nil
 }
 
-const failJob = `-- name: FailJob :execrows
+const failJob = `-- name: FailJob :one
 UPDATE jobs SET status = 'failed', finished_at = now(), credits_used = 0, error_code = $2, idempotency_key = NULL
- WHERE id = $1 AND status IN ('queued', 'running')
+ WHERE id = $1 AND status IN ('queued', 'running') RETURNING id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at, background
 `
 
 type FailJobParams struct {
@@ -218,12 +218,32 @@ type FailJobParams struct {
 }
 
 // The idempotency key is given up, so the same request can be tried again.
-func (q *Queries) FailJob(ctx context.Context, arg FailJobParams) (int64, error) {
-	result, err := q.db.Exec(ctx, failJob, arg.ID, arg.ErrorCode)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) FailJob(ctx context.Context, arg FailJobParams) (Job, error) {
+	row := q.db.QueryRow(ctx, failJob, arg.ID, arg.ErrorCode)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ApiKeyID,
+		&i.Kind,
+		&i.Source,
+		&i.Status,
+		&i.VoiceID,
+		&i.Title,
+		&i.Input,
+		&i.Result,
+		&i.OutputAssetID,
+		&i.CreditsUsed,
+		&i.ErrorCode,
+		&i.IdempotencyKey,
+		&i.RequestHash,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.RemovedAt,
+		&i.Background,
+	)
+	return i, err
 }
 
 const freeSlot = `-- name: FreeSlot :exec
@@ -262,7 +282,7 @@ func (q *Queries) GetAsset(ctx context.Context, arg GetAssetParams) (Asset, erro
 }
 
 const getJob = `-- name: GetJob :one
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs WHERE id = $1 AND workspace_id = $2 AND removed_at IS NULL
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at, background FROM jobs WHERE id = $1 AND workspace_id = $2 AND removed_at IS NULL
 `
 
 type GetJobParams struct {
@@ -293,12 +313,13 @@ func (q *Queries) GetJob(ctx context.Context, arg GetJobParams) (Job, error) {
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.RemovedAt,
+		&i.Background,
 	)
 	return i, err
 }
 
 const getJobByIdempotencyKey = `-- name: GetJobByIdempotencyKey :one
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs WHERE workspace_id = $1 AND idempotency_key = $2
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at, background FROM jobs WHERE workspace_id = $1 AND idempotency_key = $2
 `
 
 type GetJobByIdempotencyKeyParams struct {
@@ -329,12 +350,13 @@ func (q *Queries) GetJobByIdempotencyKey(ctx context.Context, arg GetJobByIdempo
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.RemovedAt,
+		&i.Background,
 	)
 	return i, err
 }
 
 const getJobForWork = `-- name: GetJobForWork :one
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs WHERE id = $1
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at, background FROM jobs WHERE id = $1
 `
 
 func (q *Queries) GetJobForWork(ctx context.Context, id uuid.UUID) (Job, error) {
@@ -360,6 +382,7 @@ func (q *Queries) GetJobForWork(ctx context.Context, id uuid.UUID) (Job, error) 
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.RemovedAt,
+		&i.Background,
 	)
 	return i, err
 }
@@ -383,7 +406,7 @@ func (q *Queries) LatestVoiceAudio(ctx context.Context, arg LatestVoiceAudioPara
 }
 
 const listJobs = `-- name: ListJobs :many
-SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at FROM jobs
+SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at, background FROM jobs
  WHERE workspace_id = $1 AND removed_at IS NULL AND ($3::uuid IS NULL OR id < $3)
  ORDER BY id DESC LIMIT $2
 `
@@ -423,6 +446,7 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.RemovedAt,
+			&i.Background,
 		); err != nil {
 			return nil, err
 		}
@@ -437,12 +461,14 @@ func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, erro
 const listUsage = `-- name: ListUsage :many
 SELECT (day::timestamp AT TIME ZONE 'UTC')::timestamptz AS day, sum(jobs)::bigint AS jobs, sum(credits)::bigint AS credits
   FROM usage_daily WHERE workspace_id = $1 AND day > (now() AT TIME ZONE 'UTC')::date - $2::int
+   AND ($3::text = '' OR source = $3)
  GROUP BY day ORDER BY day
 `
 
 type ListUsageParams struct {
 	WorkspaceID uuid.UUID
 	Days        int32
+	Source      string
 }
 
 type ListUsageRow struct {
@@ -452,7 +478,7 @@ type ListUsageRow struct {
 }
 
 func (q *Queries) ListUsage(ctx context.Context, arg ListUsageParams) ([]ListUsageRow, error) {
-	rows, err := q.db.Query(ctx, listUsage, arg.WorkspaceID, arg.Days)
+	rows, err := q.db.Query(ctx, listUsage, arg.WorkspaceID, arg.Days, arg.Source)
 	if err != nil {
 		return nil, err
 	}
@@ -585,7 +611,7 @@ func (q *Queries) StartJob(ctx context.Context, id uuid.UUID) (int64, error) {
 const succeedJob = `-- name: SucceedJob :one
 UPDATE jobs SET status = 'succeeded', finished_at = now(), credits_used = $2, output_asset_id = $3
  WHERE id = $1 AND status IN ('queued', 'running')
-RETURNING workspace_id, kind, source
+RETURNING id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at, background
 `
 
 type SucceedJobParams struct {
@@ -594,16 +620,31 @@ type SucceedJobParams struct {
 	OutputAssetID *uuid.UUID
 }
 
-type SucceedJobRow struct {
-	WorkspaceID uuid.UUID
-	Kind        string
-	Source      string
-}
-
-func (q *Queries) SucceedJob(ctx context.Context, arg SucceedJobParams) (SucceedJobRow, error) {
+func (q *Queries) SucceedJob(ctx context.Context, arg SucceedJobParams) (Job, error) {
 	row := q.db.QueryRow(ctx, succeedJob, arg.ID, arg.CreditsUsed, arg.OutputAssetID)
-	var i SucceedJobRow
-	err := row.Scan(&i.WorkspaceID, &i.Kind, &i.Source)
+	var i Job
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.ApiKeyID,
+		&i.Kind,
+		&i.Source,
+		&i.Status,
+		&i.VoiceID,
+		&i.Title,
+		&i.Input,
+		&i.Result,
+		&i.OutputAssetID,
+		&i.CreditsUsed,
+		&i.ErrorCode,
+		&i.IdempotencyKey,
+		&i.RequestHash,
+		&i.CreatedAt,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.RemovedAt,
+		&i.Background,
+	)
 	return i, err
 }
 

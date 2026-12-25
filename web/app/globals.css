@@ -2,6 +2,7 @@
 @import "../ui/tokens.css";
 @import "../ui/studio.css";
 @import "../ui/app.css";
+@import "../ui/docs/docs.css";
 
 @theme inline {
   --font-sans: var(--font-anek), system-ui, sans-serif;

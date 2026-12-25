@@ -227,9 +227,13 @@ func (c *Core) CreateKey(ctx context.Context, caller *Caller, n NewKey) (string,
 	return secret, row, err
 }
 
-// Keys lists the keys that still work.
+// Keys lists the keys that still work, and what each has spent since the plan last renewed.
 func (c *Core) Keys(ctx context.Context, caller *Caller) ([]dbgen.ListKeysRow, error) {
-	return c.queries.ListKeys(ctx, caller.Workspace)
+	since := time.Now().Add(-period)
+	if caller.Plan != nil {
+		since = caller.Plan.PeriodStart
+	}
+	return c.queries.ListKeys(ctx, dbgen.ListKeysParams{WorkspaceID: caller.Workspace, Since: since})
 }
 
 // RevokeKey stops a key from its next request on.
@@ -250,7 +254,7 @@ func (c *Core) Balance(ctx context.Context, caller *Caller) (available, held int
 	return row.Available, row.Reserved, err
 }
 
-// Usage is what was spent on each day that had any use.
-func (c *Core) Usage(ctx context.Context, caller *Caller, days int32) ([]dbgen.ListUsageRow, error) {
-	return c.queries.ListUsage(ctx, dbgen.ListUsageParams{WorkspaceID: caller.Workspace, Days: days})
+// Usage is what was spent on each day that had any use, in one place or everywhere.
+func (c *Core) Usage(ctx context.Context, caller *Caller, days int32, source string) ([]dbgen.ListUsageRow, error) {
+	return c.queries.ListUsage(ctx, dbgen.ListUsageParams{WorkspaceID: caller.Workspace, Days: days, Source: source})
 }

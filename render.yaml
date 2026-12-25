@@ -86,6 +86,8 @@ projects:
                 value: "1100000" # Each month, all plans together. Cartesia's Startup plan gives 1.35 million.
               # STARS_ON_SALE=true lets everyone pay in the bot. Until then, only testers can.
               # "Continue with Google" appears once GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are added.
+              - key: SECRETS_KEY
+                generateValue: true # Locks the signing secrets of webhooks. Changing it breaks every webhook.
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
               - key: INTERNAL_KEY
@@ -150,6 +152,11 @@ projects:
                   type: web
                   name: vocabbia-api
                   envVarKey: RAZORPAY_KEY_SECRET
+              - key: SECRETS_KEY
+                fromService:
+                  type: web
+                  name: vocabbia-api
+                  envVarKey: SECRETS_KEY
               - key: SPEECH_SLOTS
                 value: "5" # What Cartesia's Startup plan allows. Scale allows 15.
 

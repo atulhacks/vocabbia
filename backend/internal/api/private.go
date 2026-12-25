@@ -23,6 +23,7 @@ type Key struct {
 	LastUsedAt  *time.Time `json:"last_used_at"`
 	ExpiresAt   *time.Time `json:"expires_at"`
 	CreatedAt   time.Time  `json:"created_at"`
+	Used        int64      `json:"credits_used" doc:"Since the plan last renewed."`
 }
 
 // KeyList is every key that works, and where to use them.
@@ -132,7 +133,7 @@ func registerInternal(api huma.API, rules *core.Core, secrets Secrets) {
 			return nil, explain(ctx, err)
 		}
 		return answer(KeyList{Address: secrets.Address, Items: each(keys, func(k *dbgen.ListKeysRow) Key {
-			return Key{publicID("key", k.ID), k.Name, k.KeyHint, k.Scopes, k.CreditLimit, k.LastUsedAt, k.ExpiresAt, k.CreatedAt}
+			return Key{publicID("key", k.ID), k.Name, k.KeyHint, k.Scopes, k.CreditLimit, k.LastUsedAt, k.ExpiresAt, k.CreatedAt, k.Used}
 		})}), nil
 	})
 

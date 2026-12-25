@@ -8,12 +8,14 @@ import { Icon } from "../icons";
 import { Empty, Trouble } from "../parts";
 import { useDesk, View, WithPlan } from "../studio";
 import { day } from "./plan";
+import { Webhooks } from "./webhooks";
 
 interface Key {
   id: string;
   name: string;
   hint: string;
   credit_limit: number | null;
+  credits_used: number;
   last_used_at: string | null;
   created_at: string;
 }
@@ -41,7 +43,17 @@ function List() {
     </button>
   );
   return (
-    <View title="API keys" actions={allowed && data?.items.length ? create : undefined}>
+    <View
+      title="Developers"
+      actions={
+        <>
+          <Link href="/docs" className="btn ghost">
+            Docs
+          </Link>
+          {allowed && !!data?.items.length && create}
+        </>
+      }
+    >
       <div className="work">
         <div className="col">
           {!allowed ? (
@@ -60,6 +72,7 @@ function List() {
           ) : (
             data && (
               <>
+                {!!data.items.length && <h2>API keys</h2>}
                 {data.items.length ? (
                   <div className="rows">
                     {data.items.map((k) => (
@@ -71,6 +84,8 @@ function List() {
                           <small>
                             Created {day(k.created_at)}.{" "}
                             {k.last_used_at ? `Last used ${day(k.last_used_at)}.` : "Never used."}
+                            {k.credits_used > 0 &&
+                              ` ${number(k.credits_used)} credits this period.`}
                             {k.credit_limit && ` Limit ${number(k.credit_limit)} credits a month.`}
                           </small>
                         </span>
@@ -85,7 +100,8 @@ function List() {
                     A key lets your own app speak with your voices. It spends your credits.
                   </Empty>
                 )}
-                <section className="grid gap-3 pt-4">
+                <Webhooks />
+                <section className="grid gap-3 pt-6">
                   <h2>Use it in your app</h2>
                   <p className="lead">Send text and a voice ID. The answer is the audio itself.</p>
                   {/* biome-ignore lint/a11y/noNoninteractiveTabindex: long lines need the keyboard to scroll. */}
@@ -111,6 +127,7 @@ function Create({ close }: { close: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
   const [limit, setLimit] = useState("");
+  const [voices, setVoices] = useState(false);
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -125,7 +142,11 @@ function Create({ close }: { close: () => void }) {
       const answer = await ask("/api/keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), limit: limit ? Number(limit) : undefined }),
+        body: JSON.stringify({
+          name: name.trim(),
+          limit: limit ? Number(limit) : undefined,
+          voices,
+        }),
       });
       setSecret((await answer.json()).secret);
       void client.invalidateQueries({ queryKey: ["keys"] });
@@ -186,6 +207,10 @@ function Create({ close }: { close: () => void }) {
               placeholder="No limit"
               onChange={(e) => setLimit(e.target.value)}
             />
+          </label>
+          <label className="opt">
+            <input type="checkbox" checked={voices} onChange={(e) => setVoices(e.target.checked)} />
+            <span>Let it copy, rename and delete voices</span>
           </label>
           <Trouble>{problem}</Trouble>
           <div className="row justify-end">

@@ -289,9 +289,10 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 	huma.Register(v1, huma.Operation{
 		OperationID: "usage", Method: http.MethodGet, Path: "/usage", Tags: []string{"Account"}, Summary: "See what you used each day", Metadata: needs(core.UsageRead),
 	}, func(ctx context.Context, in *struct {
-		Days int32 `query:"days" minimum:"1" maximum:"90" default:"30"`
+		Days   int32  `query:"days" minimum:"1" maximum:"90" default:"30"`
+		Source string `query:"source" enum:"web,telegram,api" doc:"Where it was made. Left out, everything counts."`
 	}) (*body[list[UsageDay]], error) {
-		days, err := rules.Usage(ctx, caller(ctx), in.Days)
+		days, err := rules.Usage(ctx, caller(ctx), in.Days, in.Source)
 		if err != nil {
 			return nil, explain(ctx, err)
 		}

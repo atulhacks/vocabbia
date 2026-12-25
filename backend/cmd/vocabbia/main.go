@@ -27,6 +27,7 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/signin"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
 	"github.com/atulhacks/vocabbia/backend/internal/web"
+	"github.com/atulhacks/vocabbia/backend/internal/webhook"
 	"github.com/atulhacks/vocabbia/backend/internal/worker"
 )
 
@@ -59,6 +60,7 @@ type Rules struct {
 	Patience    time.Duration `env:"SPEECH_PATIENCE" envDefault:"10s"`
 	Storage     storage.Settings
 	Razorpay    razorpay.Settings
+	Webhooks    webhook.Settings
 	ForSale     int64 `env:"CREDITS_FOR_SALE" envDefault:"1100000"` // Each month, all plans together.
 	Stars       bool  `env:"STARS_ON_SALE"`                         // Until then, only testers can pay with Stars.
 }
@@ -72,8 +74,13 @@ func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core
 	if err != nil {
 		return nil, nil, err
 	}
+	sender, err := webhook.New(r.Webhooks)
+	if err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
 	rules, err := core.New(log, pool, cartesia.New(r.CartesiaKey, r.CartesiaURL), store, core.Options{
-		Slots: r.Slots, Patience: r.Patience, Till: razorpay.New(r.Razorpay), ForSale: r.ForSale, Stars: r.Stars,
+		Slots: r.Slots, Patience: r.Patience, Till: razorpay.New(r.Razorpay), ForSale: r.ForSale, Stars: r.Stars, Webhooks: sender,
 	})
 	if err != nil {
 		pool.Close()
@@ -84,6 +91,9 @@ func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core
 	}
 	if store == nil {
 		log.Warn("no file storage is set up, so long scripts and replays are switched off")
+	}
+	if !sender.On() {
+		log.Warn("SECRETS_KEY is not set, so webhooks are switched off")
 	}
 	if r.Razorpay.KeyID == "" {
 		log.Warn("RAZORPAY_KEY_ID is not set, so plans cannot be bought")

@@ -127,6 +127,7 @@ type Job struct {
 	StartedAt      *time.Time
 	FinishedAt     *time.Time
 	RemovedAt      *time.Time
+	Background     bool
 }
 
 type LinkCode struct {
@@ -329,6 +330,9 @@ type WebhookDelivery struct {
 	ResponseStatus *int32
 	DeliveredAt    *time.Time
 	CreatedAt      time.Time
+	Problem        string
+	TriedAt        *time.Time
+	GaveUp         bool
 }
 
 type WebhookEndpoint struct {
@@ -339,6 +343,7 @@ type WebhookEndpoint struct {
 	Events          []string
 	DisabledAt      *time.Time
 	CreatedAt       time.Time
+	FailingSince    *time.Time
 }
 
 type Workspace struct {

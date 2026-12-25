@@ -14,9 +14,19 @@ async function keys(request: Request) {
   if (request.method === "DELETE")
     path += `/${encodeURIComponent(new URL(request.url).searchParams.get("id") ?? "")}`;
   if (request.method === "POST") {
-    const { name, limit } = (await request.json()) as { name?: unknown; limit?: unknown };
+    const { name, limit, voices } = (await request.json()) as {
+      name?: unknown;
+      limit?: unknown;
+      voices?: unknown;
+    };
     body = JSON.stringify({
       name: String(name ?? "").slice(0, 60),
+      scopes: [
+        "speech:write",
+        "voices:read",
+        "usage:read",
+        ...(voices === true ? ["voices:write"] : []),
+      ],
       ...(typeof limit === "number" && { credit_limit: limit }),
     });
   }

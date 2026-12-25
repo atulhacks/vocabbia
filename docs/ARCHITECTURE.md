@@ -100,6 +100,7 @@ The Startup plan allows 5 speech requests at once. This is the tightest limit in
 | A monthly payment fails | The plan stays open while Razorpay tries for three more days, then closes here and at Razorpay |
 | Someone changes plans | The new one starts when it is paid, unused credits move along, and the old one is cancelled at Razorpay |
 | A payment is refunded in full, or a bank takes it back | The plan it paid for closes |
+| A customer's server doesn't take a webhook | Seven more tries over about a day, in a queue of its own, so it never holds up speech |
 | Telegram repeats an update | Its ID is remembered for a day |
 
 ## Payments
@@ -125,7 +126,8 @@ Telegram Stars work the other way round: Telegram only tells the bot, once. So t
 - Voice samples are deleted 30 days after cloning. Generated audio is kept 90 days. Consent records stay while the voice exists, then as long as legal advice requires.
 - Uploads are checked by content, not file name, and limited to 16 MB, which is Cartesia's limit.
 - Logs never contain script text, keys or audio links.
-- Customer webhook addresses are blocked from reaching private networks.
+- Customer webhook addresses can only lead to the public internet, on port 443. This is checked on the address we actually connect to, after the name is looked up, so changing where a name points gets nobody inside. Redirects are not followed.
+- Webhook signing secrets are locked with `SECRETS_KEY`, which is not in the database.
 
 ## Hosting on Render
 

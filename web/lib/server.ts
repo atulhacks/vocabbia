@@ -107,3 +107,52 @@ export const refuse = () =>
 
 export const go = (path: string) =>
   new Response(null, { status: 303, headers: { Location: new URL(path, site()).href } });
+
+/** What the API says about itself, so the documentation cannot disagree with it. */
+export const apiDescription = cache(async (): Promise<ApiDescription | null> => {
+  try {
+    const answer = await fetch(`${API}/openapi.json`, { next: { revalidate: 300 } });
+    return answer.ok ? await answer.json() : null;
+  } catch {
+    return null; // The guides still read well without it.
+  }
+});
+export const apiAddress = async () =>
+  (await apiDescription())?.servers?.[0]?.url ?? "https://api.example.com";
+
+export interface Schema {
+  $ref?: string;
+  type?: string | string[];
+  format?: string;
+  description?: string;
+  enum?: string[];
+  items?: Schema;
+  properties?: Record<string, Schema>;
+  required?: string[];
+  default?: unknown;
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  examples?: unknown[];
+}
+export interface Operation {
+  operationId: string;
+  summary: string;
+  description?: string;
+  tags?: string[];
+  parameters?: {
+    name: string;
+    in: string;
+    required?: boolean;
+    description?: string;
+    schema: Schema;
+  }[];
+  requestBody?: { content: Record<string, { schema: Schema }> };
+  responses: Record<string, { description: string; content?: Record<string, { schema: Schema }> }>;
+}
+export interface ApiDescription {
+  servers?: { url: string }[];
+  paths: Record<string, Record<string, Operation>>;
+  components: { schemas: Record<string, Schema> };
+}

@@ -23,6 +23,7 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/dbtest"
 	"github.com/atulhacks/vocabbia/backend/internal/razorpay/razorpaytest"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
+	"github.com/atulhacks/vocabbia/backend/internal/webhook"
 	"github.com/atulhacks/vocabbia/backend/internal/worker"
 )
 
@@ -46,7 +47,11 @@ func newWorld(t *testing.T) *world {
 	}
 	till, money := razorpaytest.New(t)
 	log := slog.New(slog.DiscardHandler)
-	rules, err := core.New(log, pool, client, store, core.Options{Slots: 5, Patience: 3 * time.Second, Till: money, ForSale: 1_100_000})
+	sender, err := webhook.New(webhook.Settings{Key: "secrets", Anywhere: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := core.New(log, pool, client, store, core.Options{Slots: 5, Patience: 3 * time.Second, Till: money, ForSale: 1_100_000, Webhooks: sender})
 	if err != nil {
 		t.Fatal(err)
 	}

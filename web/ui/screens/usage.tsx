@@ -26,11 +26,12 @@ export const Usage = () => (
 
 function Days() {
   const [span, setSpan] = useState(30);
+  const [source, setSource] = useState("");
   const [at, setAt] = useState<number>();
   const { data: me } = useMe();
   const { data, error } = useQuery({
-    queryKey: ["usage", span],
-    queryFn: () => get<Page<Day>>(`/usage?days=${span}`),
+    queryKey: ["usage", span, source],
+    queryFn: () => get<Page<Day>>(`/usage?days=${span}${source && `&source=${source}`}`),
     placeholderData: (before) => before,
   });
   const used = new Map(data?.items.map((d) => [d.day, d]));
@@ -48,19 +49,35 @@ function Days() {
     <View
       title="Usage"
       actions={
-        <select
-          className="field w-auto!"
-          aria-label="Period"
-          value={span}
-          onChange={(e) => {
-            setAt(undefined);
-            setSpan(Number(e.target.value));
-          }}
-        >
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-          <option value={90}>Last 90 days</option>
-        </select>
+        <>
+          <select
+            className="field w-auto!"
+            aria-label="Made in"
+            value={source}
+            onChange={(e) => {
+              setAt(undefined);
+              setSource(e.target.value);
+            }}
+          >
+            <option value="">Everywhere</option>
+            <option value="web">Studio</option>
+            <option value="telegram">Telegram</option>
+            <option value="api">API</option>
+          </select>
+          <select
+            className="field w-auto!"
+            aria-label="Period"
+            value={span}
+            onChange={(e) => {
+              setAt(undefined);
+              setSpan(Number(e.target.value));
+            }}
+          >
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </select>
+        </>
       }
     >
       <div className="work">

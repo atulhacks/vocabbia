@@ -66,6 +66,19 @@ func (w *checkPayment) Work(ctx context.Context, job *river.Job[core.CheckPaymen
 	return w.rules.CheckPayment(ctx, job.Args)
 }
 
+type sendWebhook struct {
+	river.WorkerDefaults[core.SendWebhook]
+	rules *core.Core
+}
+
+func (*sendWebhook) NextRetry(job *river.Job[core.SendWebhook]) time.Time {
+	return time.Now().Add(core.WebhookRetry(job.Attempt))
+}
+
+func (w *sendWebhook) Work(ctx context.Context, job *river.Job[core.SendWebhook]) error {
+	return w.rules.DeliverWebhook(ctx, job.Args.Delivery, job.Attempt >= job.MaxAttempts)
+}
+
 type upkeep struct{}
 
 func (upkeep) Kind() string { return "upkeep" }
@@ -113,13 +126,14 @@ func Run(ctx context.Context, log *slog.Logger, pool *pgxpool.Pool, rules *core.
 	river.AddWorker(workers, &longSpeech{rules: rules})
 	river.AddWorker(workers, &removeVoice{rules: rules})
 	river.AddWorker(workers, &checkPayment{rules: rules})
+	river.AddWorker(workers, &sendWebhook{rules: rules})
 	river.AddWorker(workers, &upkeepWorker{rules: rules})
 	river.AddWorker(workers, &libraryWorker{rules: rules})
 
 	client, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Logger:  slog.New(warnings{log.Handler()}),
 		Workers: workers,
-		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}},
+		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 5}, core.WebhookQueue: {MaxWorkers: 20}},
 		PeriodicJobs: []*river.PeriodicJob{
 			every(heartbeatEvery, heartbeat{}), every(time.Minute, upkeep{}), every(24*time.Hour, library{}),
 		},
