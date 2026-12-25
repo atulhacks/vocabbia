@@ -403,9 +403,13 @@ func (g *guest) pop(text string) {
 		return
 	}
 	g.answered = true
-	if _, err := g.telegram.AnswerCallbackQuery(g.ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: g.pressed.ID, Text: text}); err != nil && !errors.Is(err, bot.ErrorBadRequest) {
-		g.report("answer a button", err)
-	}
+	g.running.Go(func() { // Telegram takes almost half a second, and the next screen need not wait for it.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(g.ctx), 10*time.Second)
+		defer cancel()
+		if _, err := g.telegram.AnswerCallbackQuery(ctx, &bot.AnswerCallbackQueryParams{CallbackQueryID: g.pressed.ID, Text: text}); err != nil && !errors.Is(err, bot.ErrorBadRequest) {
+			g.report("answer a button", err)
+		}
+	})
 }
 
 // show puts a screen where the button was, or in a new message.
