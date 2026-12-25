@@ -105,7 +105,8 @@ func (c *Core) Allow(ctx context.Context, caller *Caller, scope string) error {
 	return nil
 }
 
-func needPlan(caller *Caller) error {
+// NeedPlan refuses anyone without an active plan.
+func NeedPlan(caller *Caller) error {
 	if caller.Plan == nil {
 		return fail(NoActivePlan, "This needs an active plan. Choose one, or enter an access code.")
 	}
@@ -209,7 +210,7 @@ type NewKey struct {
 // CreateKey returns the key itself, which is never shown again.
 func (c *Core) CreateKey(ctx context.Context, caller *Caller, n NewKey) (string, dbgen.CreateKeyRow, error) {
 	var row dbgen.CreateKeyRow
-	if err := needPlan(caller); err != nil {
+	if err := NeedPlan(caller); err != nil {
 		return "", row, err
 	}
 	if !caller.Plan.Api {

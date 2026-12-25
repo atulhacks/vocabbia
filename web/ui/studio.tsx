@@ -16,7 +16,6 @@ import { makeClient, useMe } from "@/lib/api";
 import { number } from "@/lib/languages";
 import { stop, useSound } from "@/lib/sound";
 import { Icon, type IconName } from "./icons";
-import { Unlock } from "./unlock";
 
 /** What someone was doing. Kept in this browser, so nothing typed is lost. */
 interface Work {
@@ -120,6 +119,9 @@ function Side() {
   const path = usePathname();
   const sheet = useRef<HTMLDivElement>(null);
   const { data: me } = useMe();
+  useEffect(() => {
+    if (me && !me.plan) location.assign("/unlock"); // It ended while this tab was open.
+  }, [me]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the screen changes.
   useEffect(() => {
     if (sheet.current?.matches(":popover-open")) sheet.current.hidePopover();
@@ -167,7 +169,7 @@ function Side() {
 const day = (date: string) =>
   `Until ${new Date(date).toLocaleDateString("en-IN", { day: "numeric", month: "long" })}`;
 
-/** Screens that make things need a plan. Without one, they ask for an access code. */
+/** Screens that make things wait here for the plan's limits. */
 export function WithPlan({ children }: { children: ReactNode }) {
   const { data: me, error, refetch } = useMe();
   if (error && !me)
@@ -180,6 +182,5 @@ export function WithPlan({ children }: { children: ReactNode }) {
         </button>
       </div>
     );
-  if (!me) return null;
-  return me.plan ? children : <Unlock />;
+  return me?.plan ? children : null; // Without a plan, Side has already begun to leave.
 }

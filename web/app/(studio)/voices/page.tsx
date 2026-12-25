@@ -1,2 +1,8 @@
+import { member } from "@/lib/server";
+import { Voices } from "@/ui/screens/voices";
+
 export const metadata = { title: "Voices" };
-export { Voices as default } from "@/ui/screens/voices";
+export default async function Page() {
+  await member();
+  return <Voices />;
+}

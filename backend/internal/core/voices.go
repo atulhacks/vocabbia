@@ -150,7 +150,7 @@ type NewVoice struct {
 
 // Clone makes a private copy of a voice. It cannot happen without recorded consent.
 func (c *Core) Clone(ctx context.Context, caller *Caller, n NewVoice) (*dbgen.Voice, error) {
-	if err := needPlan(caller); err != nil {
+	if err := NeedPlan(caller); err != nil {
 		return nil, err
 	}
 	if !n.Agreed {

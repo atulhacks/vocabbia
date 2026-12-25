@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/atulhacks/vocabbia/backend/internal/audio/audiotest"
 	"github.com/atulhacks/vocabbia/backend/internal/cartesia/cartesiatest"
 	"github.com/atulhacks/vocabbia/backend/internal/signin"
@@ -356,4 +358,60 @@ func TestRemovedWorkCanComeBackForADay(t *testing.T) {
 		t.Errorf("%d jobs still hold what was removed (%v)", left, err)
 	}
 	w.balanced(w.who(me).WorkspaceID)
+}
+
+// Nobody gets anything without a plan. This walks every operation there is, so a new one cannot be
+// left open by mistake.
+func TestNothingOpensWithoutAPlan(t *testing.T) {
+	w := newWorld(t)
+	stranger, ended := w.person("new@example.com", ""), w.person("old@example.com", "creator")
+	if who := w.who(stranger); who.Active || who.Returning {
+		t.Errorf("new: %+v", who)
+	}
+	if who := w.who(ended); !who.Active || !who.Returning {
+		t.Errorf("paying: %+v", who)
+	}
+	key := w.key(w.who(ended).WorkspaceID, nil)
+	w.want(w.as(ended, "GET", "/v1/voices", nil), 200, "")
+	if _, err := w.pool.Exec(t.Context(), "UPDATE subscriptions SET current_period_start = now() - interval '31 days', current_period_end = now() - interval '1 second', access_until = now() - interval '1 second'"); err != nil {
+		t.Fatal(err)
+	}
+	if who := w.who(ended); who.Active || !who.Returning { // The very second it ends, before any upkeep.
+		t.Errorf("ended: %+v", who)
+	}
+
+	var spec struct {
+		Paths map[string]map[string]any `json:"paths"`
+	}
+	w.get(w.send("GET", "/openapi.json", "", nil), 200, &spec)
+	tried := 0
+	for path, methods := range spec.Paths {
+		if !strings.HasPrefix(path, "/v1/") || path == "/v1/me" {
+			continue
+		}
+		for method := range methods {
+			if len(method) > 6 { // "parameters" is not a method.
+				continue
+			}
+			tried++
+			at := strings.NewReplacer("{id}", publicID("voice", uuid.New())).Replace(path)
+			for name, r := range map[string]reply{
+				"new":   w.as(stranger, strings.ToUpper(method), at, nil),
+				"ended": w.as(ended, strings.ToUpper(method), at, nil),
+			} {
+				if r.status != 402 || r.code() != "no_active_plan" {
+					t.Errorf("%s: %s %s is open: %d %s", name, method, path, r.status, r.body)
+				}
+			}
+		}
+	}
+	w.want(w.send("GET", "/v1/voices", key, nil), 402, "no_active_plan")
+	if tried < 15 {
+		t.Errorf("only %d operations tried", tried)
+	}
+	var me Me
+	w.get(w.as(stranger, "GET", "/v1/me", nil), 200, &me)
+	if me.Plan != nil || me.Credits.Available != 0 {
+		t.Errorf("me: %+v", me)
+	}
 }

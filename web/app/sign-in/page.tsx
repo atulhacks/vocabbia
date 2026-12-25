@@ -11,7 +11,8 @@ const PROBLEMS: Record<string, string> = {
 };
 
 export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
-  if (await person()) redirect("/speak");
+  const who = await person();
+  if (who) redirect(who.active ? "/speak" : "/unlock");
   const ways = await waysIn();
   const { problem } = await searchParams;
   const open = ways.telegram_client_id || ways.google_client_id || ways.anyone;

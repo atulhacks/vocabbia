@@ -27,7 +27,7 @@ type Transcript struct {
 // Transcribe turns a recording into text. It costs one credit for each second that has begun. The
 // recording itself is not kept.
 func (c *Core) Transcribe(ctx context.Context, caller *Caller, recording []byte, language string) (*dbgen.Job, error) {
-	if err := needPlan(caller); err != nil {
+	if err := NeedPlan(caller); err != nil {
 		return nil, err
 	}
 	info, err := audio.Inspect(recording)

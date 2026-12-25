@@ -63,6 +63,7 @@ export async function ask(path: string, init?: RequestInit): Promise<Response> {
   const said = await answer.json().catch(() => null);
   const code = said?.error?.code ?? "internal_error";
   if (code === "signed_out") location.assign("/sign-in");
+  if (code === "no_active_plan") location.assign("/unlock"); // It ended while they were here.
   throw new Problem(
     said?.error?.message ?? "Something went wrong on our side. Please try again.",
     code,

@@ -104,6 +104,8 @@ The Startup plan allows 5 speech requests at once. This is the tightest limit in
 - **The browser only talks to the website.** `web/app/api/v1` adds the session and passes requests on, streaming both ways. The API works out the workspace from the session, so the website can't ask for someone else's.
 - Sessions are random tokens in a cookie that scripts can't read, stored as hashes, and last 60 days. Anything that changes data must come from our own pages.
 - API keys and access codes are stored only as hashes and shown once.
+- Everything in `/v1` needs an active plan unless an operation is marked `open`. Only `/v1/me` is. A test walks every operation as someone without a plan.
+- Every studio page asks `member()` first. Someone without a plan sees only `/unlock`, and nothing of the studio.
 - The Cartesia key lives only in `api` and `worker`. We never give browsers Cartesia tokens, because that use would skip our credits.
 - Every query for customer data goes through a function that requires a workspace ID, and tests try to read across workspaces.
 - Recordings sent for transcription are never stored. Work removed from the library is wiped a day later.

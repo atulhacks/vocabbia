@@ -265,7 +265,7 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 	registerVoices(v1, rules)
 
 	huma.Register(v1, huma.Operation{
-		OperationID: "me", Method: http.MethodGet, Path: "/me", Tags: []string{"Account"}, Summary: "See your plan and credits", Metadata: needs(core.UsageRead),
+		OperationID: "me", Method: http.MethodGet, Path: "/me", Tags: []string{"Account"}, Summary: "See your plan and credits", Metadata: open(core.UsageRead),
 	}, func(ctx context.Context, _ *struct{}) (*body[Me], error) {
 		who := caller(ctx)
 		me := Me{WorkspaceID: publicID("ws", who.Workspace)}

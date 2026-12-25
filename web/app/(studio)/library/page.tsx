@@ -1,2 +1,8 @@
+import { member } from "@/lib/server";
+import { Library } from "@/ui/screens/library";
+
 export const metadata = { title: "Library" };
-export { Library as default } from "@/ui/screens/library";
+export default async function Page() {
+  await member();
+  return <Library />;
+}

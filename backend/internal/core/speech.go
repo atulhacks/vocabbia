@@ -54,7 +54,7 @@ func ContentType(format string) string {
 
 // check fills in what was left out and returns the voice.
 func (c *Core) check(ctx context.Context, caller *Caller, s *Speech, limit int) (*dbgen.Voice, error) {
-	if err := needPlan(caller); err != nil {
+	if err := NeedPlan(caller); err != nil {
 		return nil, err
 	}
 	s.Text = strings.TrimSpace(s.Text)

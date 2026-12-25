@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { cache } from "react";
 
 /** Everything here runs on our server. The browser never sees the internal key or the API's address. */
@@ -36,6 +37,8 @@ export interface Person {
   name: string;
   email?: string; // Telegram does not share one.
   workspace_id: string;
+  active: boolean; // Has a plan now.
+  returning: boolean; // Has or had one.
 }
 
 /** Who is signed in, asked once per page. */
@@ -47,6 +50,17 @@ export const person = cache(async (): Promise<Person | null> => {
   if (!answer.ok) throw new Error(`The API answered ${answer.status}`);
   return answer.json();
 });
+
+/**
+ * Someone with a plan, or nobody gets further. Every studio page asks this itself, because a
+ * layout is not run again when someone moves between pages.
+ */
+export async function member(): Promise<Person> {
+  const who = await person();
+  if (!who) redirect("/sign-in");
+  if (!who.active) redirect("/unlock");
+  return who;
+}
 
 export interface WaysIn {
   telegram_client_id?: string;
