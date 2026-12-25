@@ -22,10 +22,12 @@ UPDATE workspaces SET tester = $2 WHERE id = $1;
 
 -- name: CreditsSold :one
 -- What every other workspace may use each month, with purchases that are being paid for right now.
+-- An access code in its last week is not a monthly promise any more.
 SELECT coalesce(sum(p.monthly_credits), 0)::bigint
   FROM subscriptions s JOIN plans p ON p.id = s.plan_id
  WHERE s.workspace_id <> $1
    AND (s.status = 'active' AND s.current_period_end > now()
+          AND (s.access_until IS NULL OR s.access_until > now() + interval '7 days')
         OR s.status = 'pending' AND s.created_at > now() - interval '30 minutes');
 
 -- name: LiveSubscription :one

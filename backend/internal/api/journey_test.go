@@ -756,3 +756,19 @@ func TestCrashedWorkGivesCreditsBack(t *testing.T) {
 	}
 	w.balanced(workspace)
 }
+
+func TestABrandNewVoiceIsWaitedFor(t *testing.T) {
+	w := newWorld(t)
+	workspace, key := w.customer("creator")
+	var made Voice
+	w.get(w.send("POST", "/v1/voices/clone", "internal", cloneRequest(t, audiotest.WAV(20*time.Second), nil), "X-Workspace-Id", workspace, "X-Source", "web"), 201, &made)
+	w.provider.FailNext(404, 404) // The provider made it, but does not know it yet.
+	say := map[string]any{"voice_id": made.ID, "text": "Namaste"}
+	if r := w.send("POST", "/v1/speech", key, say); r.status != 200 {
+		t.Errorf("a voice that was just made: %d %s", r.status, r.body)
+	}
+	w.sql("UPDATE voices SET created_at = now() - interval '1 hour'")
+	w.provider.FailNext(404)
+	w.want(w.send("POST", "/v1/speech", key, say), 404, "not_found")
+	w.balanced(workspace)
+}

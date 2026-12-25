@@ -205,6 +205,25 @@ func (a *Audio) Send(ctx context.Context, to io.Writer) error {
 	return err
 }
 
+// settles is how long the provider may take to recognise a voice it has just made. It is usually a
+// few seconds.
+const settles = 30 * time.Second
+
+// ask speaks through the provider, and waits for a brand new voice instead of calling it missing.
+func (c *Core) ask(ctx context.Context, voiceMade time.Time, s cartesia.Speech) (io.ReadCloser, error) {
+	for {
+		body, err := c.provider.Speak(ctx, s)
+		if !errors.Is(err, cartesia.ErrNotFound) || time.Since(voiceMade) > settles {
+			return body, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(1500 * time.Millisecond):
+		}
+	}
+}
+
 // Speak starts live speech. It returns once audio is arriving, so every problem before that is an
 // ordinary error and costs nothing.
 func (c *Core) Speak(ctx context.Context, caller *Caller, s Speech, idempotency string) (*Audio, error) {
@@ -225,7 +244,7 @@ func (c *Core) Speak(ctx context.Context, caller *Caller, s Speech, idempotency 
 	}
 	// Always done before the slot expires, so a stuck connection cannot lead to one too many.
 	limited, cancel := context.WithTimeout(ctx, slotLasts-30*time.Second)
-	body, err := c.provider.Speak(limited, said(s, *voice.ProviderVoiceID, s.Text, cartesia.Format(s.Format)))
+	body, err := c.ask(limited, voice.CreatedAt, said(s, *voice.ProviderVoiceID, s.Text, cartesia.Format(s.Format)))
 	if err != nil {
 		if limited.Err() != nil && ctx.Err() == nil {
 			err = fmt.Errorf("%w: it took too long", cartesia.ErrUnavailable)

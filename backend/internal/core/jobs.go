@@ -211,7 +211,7 @@ func (c *Core) makeLongSpeech(ctx context.Context, job *dbgen.Job) error {
 	}
 	parts := split(s.Text, partLength)
 	for i, part := range parts {
-		if err := c.part(ctx, job.WorkspaceID, own, file, said(s, *voice.ProviderVoiceID, part, format)); err != nil {
+		if err := c.part(ctx, job.WorkspaceID, own, file, voice.CreatedAt, said(s, *voice.ProviderVoiceID, part, format)); err != nil {
 			return err
 		}
 		progress, err := json.Marshal(Progress{i + 1, len(parts)})
@@ -251,7 +251,7 @@ func (c *Core) makeLongSpeech(ctx context.Context, job *dbgen.Job) error {
 }
 
 // part makes one part and adds it to the file, or leaves the file as it was.
-func (c *Core) part(ctx context.Context, workspace uuid.UUID, own int32, file *os.File, s cartesia.Speech) error {
+func (c *Core) part(ctx context.Context, workspace uuid.UUID, own int32, file *os.File, voiceMade time.Time, s cartesia.Speech) error {
 	start, err := file.Seek(0, io.SeekCurrent)
 	if err != nil {
 		return err
@@ -265,7 +265,7 @@ func (c *Core) part(ctx context.Context, workspace uuid.UUID, own int32, file *o
 			defer free()
 			limited, cancel := context.WithTimeout(ctx, slotLasts-30*time.Second)
 			defer cancel()
-			body, err := c.provider.Speak(limited, s)
+			body, err := c.ask(limited, voiceMade, s)
 			if err != nil {
 				return err
 			}

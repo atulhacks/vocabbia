@@ -401,6 +401,11 @@ func TestRazorpayDoesNotAnswer(t *testing.T) {
 
 func TestSellingStopsWhenFull(t *testing.T) {
 	w := newWorld(t) // 1,100,000 credits a month for sale.
+	for range 3 {    // Codes for a day are not monthly customers.
+		if r := w.redeem(w.workspace(), w.code("studio", 1)); r.status != 204 {
+			t.Fatal(r.status)
+		}
+	}
 	for _, email := range []string{"a@example.com", "b@example.com"} {
 		_, workspace := w.buyer(email)
 		w.buy(workspace, "studio")
