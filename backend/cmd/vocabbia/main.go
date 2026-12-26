@@ -26,6 +26,7 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/razorpay"
 	"github.com/atulhacks/vocabbia/backend/internal/signin"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
+	"github.com/atulhacks/vocabbia/backend/internal/telegram"
 	"github.com/atulhacks/vocabbia/backend/internal/web"
 	"github.com/atulhacks/vocabbia/backend/internal/webhook"
 	"github.com/atulhacks/vocabbia/backend/internal/worker"
@@ -55,7 +56,10 @@ func main() {
 type Rules struct {
 	DatabaseURL string        `env:"DATABASE_URL,required,notEmpty"`
 	CartesiaKey string        `env:"CARTESIA_API_KEY"`
-	CartesiaURL string        `env:"CARTESIA_URL"` // Only tests change this.
+	CartesiaURL string        `env:"CARTESIA_URL"`       // Only tests change this.
+	OfficeKey   string        `env:"CARTESIA_ADMIN_KEY"` // For the admin panel, to see what Cartesia counted.
+	BotToken    string        `env:"TELEGRAM_BOT_TOKEN"` // For the admin panel, to return Stars.
+	TelegramURL string        `env:"TELEGRAM_URL"`       // Only tests change this.
 	Slots       int           `env:"SPEECH_SLOTS" envDefault:"5"`
 	Patience    time.Duration `env:"SPEECH_PATIENCE" envDefault:"10s"`
 	Storage     storage.Settings
@@ -81,6 +85,7 @@ func (r Rules) open(ctx context.Context, log *slog.Logger) (*pgxpool.Pool, *core
 	}
 	rules, err := core.New(log, pool, cartesia.New(r.CartesiaKey, r.CartesiaURL), store, core.Options{
 		Slots: r.Slots, Patience: r.Patience, Till: razorpay.New(r.Razorpay), ForSale: r.ForSale, Stars: r.Stars, Webhooks: sender,
+		Office: cartesia.New(r.OfficeKey, r.CartesiaURL), Telegram: telegram.New(r.BotToken, r.TelegramURL),
 	})
 	if err != nil {
 		pool.Close()

@@ -2,6 +2,7 @@
 @import "../ui/tokens.css";
 @import "../ui/studio.css";
 @import "../ui/app.css";
+@import "../ui/admin/admin.css";
 @import "../ui/docs/docs.css";
 
 @theme inline {

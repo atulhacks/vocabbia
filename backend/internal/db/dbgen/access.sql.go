@@ -315,7 +315,8 @@ func (q *Queries) KeyCreditsUsed(ctx context.Context, arg KeyCreditsUsedParams) 
 }
 
 const listAccessCodes = `-- name: ListAccessCodes :many
-SELECT id, code_hint, plan_id, duration_days, note, redeemed_by, redeemed_at, expires_at, revoked_at, created_at
+SELECT id, code_hint, plan_id, duration_days, note, redeemed_by, redeemed_at, expires_at, revoked_at, created_at,
+       coalesce((SELECT w.name FROM workspaces w WHERE w.id = redeemed_by), '')::text AS redeemed_name
   FROM access_codes ORDER BY id DESC LIMIT 200
 `
 
@@ -330,6 +331,7 @@ type ListAccessCodesRow struct {
 	ExpiresAt    *time.Time
 	RevokedAt    *time.Time
 	CreatedAt    time.Time
+	RedeemedName string
 }
 
 func (q *Queries) ListAccessCodes(ctx context.Context) ([]ListAccessCodesRow, error) {
@@ -352,6 +354,7 @@ func (q *Queries) ListAccessCodes(ctx context.Context) ([]ListAccessCodesRow, er
 			&i.ExpiresAt,
 			&i.RevokedAt,
 			&i.CreatedAt,
+			&i.RedeemedName,
 		); err != nil {
 			return nil, err
 		}

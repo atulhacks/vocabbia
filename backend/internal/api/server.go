@@ -95,6 +95,7 @@ func New(log *slog.Logger, checks Checks, rules *core.Core, secrets Secrets) htt
 		registerInternal(api, rules, secrets)
 		registerPeople(api, rules, secrets)
 		registerAdmin(api, rules, secrets)
+		registerStaff(api, checks, rules, secrets)
 		registerBilling(api, rules, secrets)
 		registerTelegram(api, rules, secrets)
 		registerWebhooks(api, rules, secrets)

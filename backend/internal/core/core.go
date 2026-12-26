@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
@@ -18,6 +19,7 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/db/dbgen"
 	"github.com/atulhacks/vocabbia/backend/internal/razorpay"
 	"github.com/atulhacks/vocabbia/backend/internal/storage"
+	"github.com/atulhacks/vocabbia/backend/internal/telegram"
 	"github.com/atulhacks/vocabbia/backend/internal/webhook"
 )
 
@@ -35,6 +37,8 @@ type Core struct {
 	forSale  int64
 	stars    bool
 	webhooks *webhook.Sender
+	office   *cartesia.Client // knows what we used, but cannot speak
+	telegram *telegram.Client
 }
 
 // Options change how Core behaves.
@@ -45,6 +49,8 @@ type Options struct {
 	ForSale  int64 // monthly credits that all plans together may promise
 	Stars    bool  // anyone may pay with Telegram Stars, and not only testers
 	Webhooks *webhook.Sender
+	Office   *cartesia.Client // with an admin key
+	Telegram *telegram.Client
 }
 
 // New builds the rules on top of a database, a speech provider and, if there is one, file storage.
@@ -64,7 +70,13 @@ func New(log *slog.Logger, pool *pgxpool.Pool, provider *cartesia.Client, store 
 			return nil, err
 		}
 	}
-	return &Core{log, pool, dbgen.New(pool), provider, store, queue, o.Slots, o.Patience, o.Till, o.ForSale, o.Stars, o.Webhooks}, nil
+	if o.Office == nil {
+		o.Office = cartesia.New("", "")
+	}
+	if o.Telegram == nil {
+		o.Telegram = telegram.New("", "")
+	}
+	return &Core{log, pool, dbgen.New(pool), provider, store, queue, o.Slots, o.Patience, o.Till, o.ForSale, o.Stars, o.Webhooks, o.Office, o.Telegram}, nil
 }
 
 // Caller is who a request acts for, already checked.
@@ -88,3 +100,9 @@ func finishing(ctx context.Context) (context.Context, context.CancelFunc) {
 }
 
 func missing(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
+
+// repeated says that something with this name is already there.
+func repeated(err error) bool {
+	var p *pgconn.PgError
+	return errors.As(err, &p) && p.Code == "23505"
+}

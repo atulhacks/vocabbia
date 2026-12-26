@@ -101,6 +101,35 @@ const SHAPES = {
       <path d="m11 12.5 8-8M16 7.5l3 3" />
     </g>
   ),
+  home: (
+    <g {...line} strokeWidth="2.2">
+      <rect x="3.5" y="3.5" width="7" height="9" rx="2.2" />
+      <rect x="13.5" y="3.5" width="7" height="5" rx="2.2" />
+      <rect x="3.5" y="15.5" width="7" height="5" rx="2.2" />
+      <rect x="13.5" y="11.5" width="7" height="9" rx="2.2" />
+    </g>
+  ),
+  people: (
+    <g {...line} strokeWidth="2.2">
+      <circle cx="9" cy="8" r="3.6" />
+      <path d="M2.8 19.5a6.3 6.3 0 0 1 12.4 0M16 4.8a3.4 3.4 0 0 1 0 6.4M18 14.4a5.6 5.6 0 0 1 3.4 5.1" />
+    </g>
+  ),
+  team: (
+    <path
+      {...line}
+      strokeWidth="2.2"
+      d="M12 3.5 4.5 6.3v5.2c0 4.6 3.1 7.8 7.5 9 4.4-1.2 7.5-4.4 7.5-9V6.3zM9 12l2.2 2.2L15.2 10"
+    />
+  ),
+  ticket: (
+    <path
+      {...line}
+      strokeWidth="2.2"
+      d="M3.5 9V7A1.5 1.5 0 0 1 5 5.5h14A1.5 1.5 0 0 1 20.5 7v2a3 3 0 0 0 0 6v2a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17v-2a3 3 0 0 0 0-6zM14.5 9.5v5"
+    />
+  ),
+  back: <path {...line} strokeWidth="2.4" d="m14.5 6-6 6 6 6" />,
   chart: <path {...line} strokeWidth="2.4" d="M5 20v-6M12 20V4M19 20v-9" />,
   gear: (
     <g {...line} strokeWidth="2.2">

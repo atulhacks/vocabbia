@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
 /** Everything here runs on our server. The browser never sees the internal key or the API's address. */
@@ -40,6 +40,7 @@ export interface Person {
   workspace_id: string;
   active: boolean; // Has a plan now.
   returning: boolean; // Has or had one.
+  staff?: "support" | "admin"; // May open the admin panel.
 }
 
 /** Who is signed in, asked once per page. */
@@ -63,17 +64,27 @@ export async function member(): Promise<Person> {
   return who;
 }
 
+/** Someone on the team. To everyone else, the admin panel does not exist. It needs no plan. */
+export async function staff() {
+  const who = await person();
+  if (!who) redirect("/sign-in");
+  if (!who.staff) notFound();
+  return { ...(await shown(who)), staff: who.staff };
+}
+
 /** What the studio's menu and settings show about this person. */
-export const account = async () => {
-  const who = await member();
+export const account = async () => shown(await member());
+
+async function shown(who: Person) {
   return {
     workspace: who.workspace_id,
     name: who.name,
     detail: who.email ?? "Telegram",
     photo: who.image,
     theme: (await cookies()).get("theme")?.value ?? "system",
+    staff: who.staff,
   };
-};
+}
 
 export interface WaysIn {
   telegram_client_id?: string;

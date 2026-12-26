@@ -28,6 +28,12 @@ On your own computer the website signs you in with any email address. It then as
 curl -XPOST localhost:4000/admin/access-codes -H 'Authorization: Bearer dev-admin' -H 'Content-Type: application/json' -d '{"plan":"creator","days":30}'
 ```
 
+To open the admin panel at `/admin`, sign in once and then make yourself an admin. Your workspace ID is in http://localhost:3000/api/v1/me:
+
+```bash
+curl -XPUT localhost:4000/admin/workspaces/WORKSPACE_ID/role -H 'Authorization: Bearer dev-admin' -H 'Content-Type: application/json' -d '{"role":"admin"}'
+```
+
 The worker runs too, but has no address. `/readyz` says whether it is alive. The backend restarts by itself when a Go or SQL file changes. Local data lives in `.data`; delete that folder to start fresh. Private settings, such as a bot token, go in a `.env` file, which git ignores.
 
 ## Hear it speak

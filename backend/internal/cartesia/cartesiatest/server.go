@@ -117,6 +117,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		var id string
 		s.set(func() { s.Cloned++; id = fmt.Sprintf("clone-%d", s.Cloned) })
 		_ = json.NewEncoder(w).Encode(cartesia.Voice{ID: id, Name: r.FormValue("name"), IsOwner: true})
+	case r.URL.Path == "/balance":
+		_ = json.NewEncoder(w).Encode(map[string]any{"remaining_credits": 900_000, "remaining_agent_cents": 0, "as_of": time.Now()})
+	case r.URL.Path == "/usage/credits":
+		from, err := time.Parse(time.RFC3339, r.URL.Query().Get("start_ts"))
+		if err != nil || r.URL.Query().Get("interval") != "day" {
+			problem(w, http.StatusBadRequest, "")
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]any{{"start_ts": from, "end_ts": from.AddDate(0, 0, 1), "credits": 120}}})
 	case r.URL.Path == "/accents" && r.URL.Query().Get("is_localizable") == "true":
 		_ = json.NewEncoder(w).Encode(map[string]any{"accents": []cartesia.AccentOption{
 			{ID: "british", Name: "British English", Language: "en", Locale: "en-GB"},

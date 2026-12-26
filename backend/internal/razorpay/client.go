@@ -136,7 +136,13 @@ func (c *Client) Payment(ctx context.Context, id string) (*Payment, error) {
 	return &p, c.ask(ctx, http.MethodGet, "/v1/payments/"+url.PathEscape(id), nil, &p)
 }
 
-func (c *Client) ask(ctx context.Context, method, path string, send, into any) error {
+// Refund sends money back. Asking again with the same key does nothing more.
+func (c *Client) Refund(ctx context.Context, payment string, amount int64, key string) error {
+	return c.ask(ctx, http.MethodPost, "/v1/payments/"+url.PathEscape(payment)+"/refund",
+		map[string]any{"amount": amount, "speed": "normal"}, &struct{}{}, "X-Refund-Idempotency", key)
+}
+
+func (c *Client) ask(ctx context.Context, method, path string, send, into any, headers ...string) error {
 	if !c.On() {
 		return ErrNotSetUp
 	}
@@ -154,6 +160,9 @@ func (c *Client) ask(ctx context.Context, method, path string, send, into any) e
 	}
 	request.SetBasicAuth(c.KeyID, c.KeySecret)
 	request.Header.Set("Content-Type", "application/json")
+	for i := 0; i+1 < len(headers); i += 2 {
+		request.Header.Set(headers[i], headers[i+1])
+	}
 	answer, err := c.http.Do(request)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUnavailable, err)

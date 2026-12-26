@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { makeClient, useMe } from "@/lib/api";
+import { makeClient, Problem, useMe } from "@/lib/api";
 import { number } from "@/lib/languages";
 import { stop, useSound } from "@/lib/sound";
 import { Icon, type IconName } from "./icons";
@@ -77,6 +77,7 @@ export interface Account {
   detail: string;
   photo?: string;
   theme: string;
+  staff?: "support" | "admin";
 }
 
 export function Studio({ account, children }: { account: Account; children: ReactNode }) {
@@ -223,6 +224,7 @@ function Menu({ account }: { account: Account }) {
       <div ref={pages} id="pages" popover="auto" className="pages">
         <div className="only-phone">{SCREENS.filter((s) => !s.short).map((s) => link(s))}</div>
         {link({ path: "/settings", name: "Settings", icon: "gear" })}
+        {account.staff && link({ path: "/admin", name: "Admin panel", icon: "team" })}
         <Themes theme={account.theme} />
         <SignOut />
       </div>
@@ -261,7 +263,7 @@ export function Themes({ theme }: { theme: string }) {
   );
 }
 
-const SignOut = () => (
+export const SignOut = () => (
   <form action="/sign-out" method="post">
     <button type="submit">
       <Icon name="out" />
@@ -294,6 +296,13 @@ export function View({
 /** Screens that make things wait here for the plan's limits. */
 export function WithPlan({ children }: { children: ReactNode }) {
   const { data: me, error, refetch } = useMe();
+  if (error instanceof Problem && error.code === "workspace_suspended")
+    return (
+      <div className="grid min-h-[60svh] place-content-center justify-items-center gap-3 p-6 text-center">
+        <h1>Your workspace is paused</h1>
+        <p className="lead">Please contact support. Your voices and history are kept.</p>
+      </div>
+    );
   if (error && !me)
     return (
       <div className="grid min-h-[60svh] place-content-center justify-items-center gap-3 p-6 text-center">

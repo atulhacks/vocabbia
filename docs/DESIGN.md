@@ -120,9 +120,20 @@ The front page, sign-in and unlock are big and playful. The studio is a tool peo
 | API keys | Usage, quick start, keys, revoke | "Create a key" |
 | Plan | Credits left, change, cancel, invoices | |
 | Pronunciation | Word, how to say it, listen | One example |
-| Admin | Overview, customers, codes, plans, Cartesia, reports, audit | |
+| Admin | Overview, customers, payments, access codes, Cartesia, activity, team | |
 
-The preview doesn't show sign in, plan checkout, pronunciation or admin yet. They use the same parts.
+The preview doesn't show sign in, plan checkout, pronunciation or admin. They use the same parts.
+
+## The admin panel
+
+The studio's frame and colours, with denser tables (`web/ui/admin/`). Its patterns come from the panels people already know:
+
+- **What needs someone comes first.** The overview opens with problems, or one line that says there are none. One large number follows, then small ones.
+- **Room to sell is drawn as Bia:** eleven rings, filled from the bottom as credits are promised.
+- **Filters sit above the table and live in the address**, so a view can be shared and reloaded. On phones each row becomes a card.
+- **One customer:** money and work on the left, facts and history on the right. The likely action is the one tangerine button, and the rest are under More with the dangerous ones last.
+- **Dangerous things ask first**, say what will happen in plain words, name the amount on the button and want a reason.
+- **⌘K or Ctrl K** finds any screen or customer.
 
 ## Main flows
 

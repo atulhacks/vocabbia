@@ -81,5 +81,4 @@ Under everything it says: again, other voice, speed, feeling, style and file. Ch
 ## Before sales open
 
 - `SUPPORT_TELEGRAM`: the name `/paysupport` gives people.
-- A way to return Stars to any customer, in the admin panel (phase 6). Until then only testers can take theirs back.
 - The terms in `/terms`, checked by a lawyer.

@@ -102,6 +102,27 @@ type CreditReservation struct {
 	CreatedAt   time.Time
 }
 
+type Customer struct {
+	ID             uuid.UUID
+	Name           string
+	Status         string
+	Tester         bool
+	CreatedAt      time.Time
+	Email          string
+	Image          string
+	Role           string
+	TelegramID     int64
+	Plan           string
+	PlanName       string
+	MonthlyCredits int64
+	Provider       string
+	Live           bool
+	Cancelled      bool
+	Failing        bool
+	PlanUntil      *time.Time
+	Credits        int64
+}
+
 type Heartbeat struct {
 	Name   string
 	BeatAt time.Time

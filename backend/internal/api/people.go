@@ -27,6 +27,7 @@ type Session struct {
 	WorkspaceID string `json:"workspace_id"`
 	Active      bool   `json:"active" doc:"Has a plan now. Without one, the studio stays closed."`
 	Returning   bool   `json:"returning" doc:"Has or had a plan."`
+	Staff       string `json:"staff,omitempty" enum:"support,admin" doc:"May open the admin panel."`
 }
 
 type sessionInput struct {
@@ -118,6 +119,9 @@ func registerPeople(api huma.API, rules *core.Core, secrets Secrets) {
 			return nil, explain(ctx, err)
 		}
 		shown := Session{Name: who.Name, WorkspaceID: publicID("ws", who.WorkspaceID), Active: who.Active, Returning: who.Returning}
+		if who.Role != "customer" {
+			shown.Staff = who.Role
+		}
 		if who.Email != nil {
 			shown.Email = *who.Email
 		}

@@ -47,7 +47,7 @@ backend/                 one Go program: vocabbia api | worker | bot | migrate
   cmd/vocabbia/          starts the chosen service
   cmd/dev/               runs everything on a developer's computer
   internal/
-    api/                 /v1 (customers), /internal (web and bot), /admin, /webhooks
+    api/                 /v1 (customers), /internal (web, bot and admin panel), /admin, /webhooks
     bot/                 screens and buttons only
     worker/              queue jobs and scheduled jobs
     db/                  migrations, SQL queries and the Go code made from them
@@ -57,6 +57,7 @@ backend/                 one Go program: vocabbia api | worker | bot | migrate
     audio/, storage/     checking recordings, keeping files
     language/            which language a text is in
     razorpay/            payments on the website
+    telegram/            returning Stars from the admin panel
 web/                     Next.js: marketing, studio, developer docs, admin
   app/                   pages, sign-in, and the proxy to the API
   lib/                   server calls, data, sound, recording, looks
@@ -161,3 +162,14 @@ The workspace plan, file storage and email are extra. Copies are added and remov
 | Bot as a separate $7 service | Cost matters more than separation; it can run inside `api` |
 | No Redis | Limits and slots become a measurable share of database work in the phase 6 load test |
 | `jobs` as one table | It passes about 50 million rows, then partition by month |
+
+## The admin panel
+
+At `/admin` on the website, for people on the team. It is the only place that looks across customers.
+
+- **Who gets in** is `users.role`. It is read on every request, so taking someone off the team works at once. To anyone else the address does not exist. The first admin is made with the admin key: `PUT /admin/workspaces/{id}/role`.
+- **Support looks, admins change.** The API decides this, and the buttons only follow it.
+- **Every change leaves a note** in `audit_log`: who, what, to whom and why. The last admin cannot be removed.
+- **Private words stay private.** The panel shows what kind of work someone did and what it cost, never what they wrote, said or recorded.
+- **Refunds** go through Razorpay with an idempotency key, or through Telegram for Stars. Our records then follow what Razorpay says, as they do for refunds made in its own dashboard. A full refund closes the plan it paid for.
+- **Cartesia's own count** needs `CARTESIA_ADMIN_KEY`. Without it that page explains how to add one.

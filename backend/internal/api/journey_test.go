@@ -51,7 +51,8 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rules, err := core.New(log, pool, client, store, core.Options{Slots: 5, Patience: 3 * time.Second, Till: money, ForSale: 1_100_000, Webhooks: sender})
+	stars := fakeStars(t)
+	rules, err := core.New(log, pool, client, store, core.Options{Slots: 5, Patience: 3 * time.Second, Till: money, ForSale: 1_100_000, Webhooks: sender, Office: client, Telegram: stars})
 	if err != nil {
 		t.Fatal(err)
 	}

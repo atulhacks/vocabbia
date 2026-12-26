@@ -28,6 +28,7 @@ type Server struct {
 	subs     map[string]*razorpay.Subscription
 	invoices map[string][]razorpay.Invoice
 	payments map[string]*razorpay.Payment
+	refunds  map[string]bool
 	count    int
 	Down     bool // nothing answers
 	Plans    int  // how many plans were made
@@ -44,7 +45,7 @@ func New(t *testing.T) (*Server, *razorpay.Client) {
 
 // Start returns a server without a listener.
 func Start() *Server {
-	return &Server{prices: map[string]int64{}, subs: map[string]*razorpay.Subscription{}, invoices: map[string][]razorpay.Invoice{}, payments: map[string]*razorpay.Payment{}}
+	return &Server{prices: map[string]int64{}, subs: map[string]*razorpay.Subscription{}, invoices: map[string][]razorpay.Invoice{}, payments: map[string]*razorpay.Payment{}, refunds: map[string]bool{}}
 }
 
 func (s *Server) id(kind string) string {
@@ -71,6 +72,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Item struct {
 			Amount int64
 		}
+		Amount int64
 		Plan   string `json:"plan_id"`
 		Months int    `json:"total_count"`
 		AtEnd  bool   `json:"cancel_at_cycle_end"`
@@ -97,6 +99,21 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		out = map[string]any{"items": s.invoices[r.URL.Query().Get("subscription_id")]}
 	case what == "GET payments" && s.payments[parts[1]] != nil:
 		out = s.payments[parts[1]]
+	case what == "POST payments" && len(parts) == 3 && s.payments[parts[1]] != nil:
+		paid, key := s.payments[parts[1]], r.Header.Get("X-Refund-Idempotency")
+		if len(key) < 10 {
+			refuse(http.StatusBadRequest, "The idempotency key is too short")
+			return
+		}
+		if !s.refunds[key] {
+			if in.Amount > s.amount(paid.ID)-paid.Refunded {
+				refuse(http.StatusBadRequest, "The payment has been fully refunded already")
+				return
+			}
+			s.refunds[key] = true
+			paid.Refunded += in.Amount
+		}
+		out = map[string]any{"id": s.id("rfnd"), "status": "processed"}
 	case strings.HasSuffix(what, "subscriptions") && s.subs[parts[1]] != nil:
 		sub := s.subs[parts[1]]
 		if len(parts) == 3 {
@@ -131,6 +148,18 @@ func (s *Server) Pay(subscription string, starts time.Time) string {
 		URL: "https://rzp.io/i/" + id, BillingStart: starts.Unix(), BillingEnd: ends.Unix(), PaidAt: time.Now().Unix(),
 	})
 	return paid.ID
+}
+
+// amount is what a payment brought in.
+func (s *Server) amount(payment string) int64 {
+	for _, months := range s.invoices {
+		for _, m := range months {
+			if m.PaymentID == payment {
+				return m.AmountPaid
+			}
+		}
+	}
+	return 0
 }
 
 // Set changes a subscription's status, as a failed payment or a bank does.

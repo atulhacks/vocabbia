@@ -67,7 +67,7 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 }
 
 const findSession = `-- name: FindSession :one
-SELECT u.name, u.email, u.image, m.workspace_id,
+SELECT u.name, u.email, u.image, u.role, m.workspace_id,
        EXISTS (SELECT 1 FROM subscriptions b WHERE b.workspace_id = m.workspace_id
                   AND b.status = 'active' AND b.current_period_end > now()) AS active,
        EXISTS (SELECT 1 FROM subscriptions b WHERE b.workspace_id = m.workspace_id
@@ -81,6 +81,7 @@ type FindSessionRow struct {
 	Name        string
 	Email       *string
 	Image       *string
+	Role        string
 	WorkspaceID uuid.UUID
 	Active      bool
 	Returning   bool
@@ -93,6 +94,7 @@ func (q *Queries) FindSession(ctx context.Context, tokenHash []byte) (FindSessio
 		&i.Name,
 		&i.Email,
 		&i.Image,
+		&i.Role,
 		&i.WorkspaceID,
 		&i.Active,
 		&i.Returning,

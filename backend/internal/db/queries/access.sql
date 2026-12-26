@@ -16,7 +16,8 @@ INSERT INTO access_codes (code_hash, code_hint, plan_id, duration_days, expires_
 VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, created_at;
 
 -- name: ListAccessCodes :many
-SELECT id, code_hint, plan_id, duration_days, note, redeemed_by, redeemed_at, expires_at, revoked_at, created_at
+SELECT id, code_hint, plan_id, duration_days, note, redeemed_by, redeemed_at, expires_at, revoked_at, created_at,
+       coalesce((SELECT w.name FROM workspaces w WHERE w.id = redeemed_by), '')::text AS redeemed_name
   FROM access_codes ORDER BY id DESC LIMIT 200;
 
 -- name: RevokeAccessCode :execrows

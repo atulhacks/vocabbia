@@ -11,7 +11,8 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 | Developer | `Authorization: Bearer voc_live_…` | `/v1`, limited by the key's scopes |
 | Website | `Authorization: Bearer <INTERNAL_KEY>` with the person's session in `X-Session` | `/v1`, for that person's workspace |
 | Bot | `Authorization: Bearer <INTERNAL_KEY>` with `X-Workspace-Id` and `X-Source: telegram` | `/v1` and `/internal`, for that workspace |
-| Admin | `Authorization: Bearer <ADMIN_KEY>`. Admin accounts with passkeys come with the admin panel | `/admin` |
+| Team | The website, for someone signed in whose role is `admin` or `support`. Everyone else gets a 404 | `/internal/staff` |
+| Admin key | `Authorization: Bearer <ADMIN_KEY>`, for the first admin and for scripts | `/admin` |
 
 **Key rules**
 - Keys are 256-bit random values, stored as SHA-256 hashes and shown once.
@@ -54,7 +55,8 @@ Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a mar
 - `/internal/sign-in`: the ways to sign in, and `/telegram` or `/google` to finish one. `/internal/session`: who is signed in, and signing out.
 - `/internal/workspaces`: create a workspace. Under `/{id}`: `/redeem` an access code, and create, list and revoke `/keys`. 
 - `/admin/access-codes`: create, list and revoke. This is how you give someone access without a payment. A code can last up to 366 days, and brings new credits every 30.
-- Later: `/admin/customers`, `/admin/plans`, `/admin/provider`, `/admin/reports`, `/admin/audit`.
+- `PUT /admin/workspaces/{id}/role`: let someone into the admin panel (`admin` or `support`), or take them off the team (`customer`). They must have signed in on the website once.
+- `/internal/staff/…`: what the admin panel uses. `overview`, `provider`, `customers`, `payments`, `access-codes`, `activity`, `team`. Support may only read. Every change is written to the audit log in the same step, with who did it and why.
 - `/internal/workspaces/{id}/billing`, `/checkout`: plans, payments and cancelling, for the website.
 - `/internal/telegram`, `/internal/library`, `/internal/stars` and `/internal/workspaces/{id}/stars`: who is talking to the bot, public voices, and Telegram Stars.
 - `/internal/workspaces/{id}/webhooks`: a customer's webhooks, their latest messages, and a test. Only the studio can change them, so a leaked key cannot send events elsewhere.

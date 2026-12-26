@@ -93,7 +93,14 @@ projects:
               - key: INTERNAL_KEY
                 generateValue: true # Lets the website and bot in.
               - key: ADMIN_KEY
-                generateValue: true # Lets you make access codes.
+                generateValue: true # Lets the first person into the admin panel, and scripts make access codes.
+              - key: CARTESIA_ADMIN_KEY
+                sync: false # Optional. Shows Cartesia's own count in the admin panel. It cannot make speech.
+              - key: TELEGRAM_BOT_TOKEN
+                fromService: # So the admin panel can return Stars.
+                  type: web
+                  name: vocabbia-bot
+                  envVarKey: TELEGRAM_BOT_TOKEN
 
           - type: worker
             name: vocabbia-worker

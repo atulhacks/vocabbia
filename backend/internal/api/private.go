@@ -166,13 +166,14 @@ type AccessCode struct {
 	Days       int32      `json:"days"`
 	Note       string     `json:"note"`
 	RedeemedBy string     `json:"redeemed_by,omitempty"`
+	Redeemer   string     `json:"redeemed_name,omitempty"`
 	RedeemedAt *time.Time `json:"redeemed_at,omitempty"`
 	ExpiresAt  *time.Time `json:"expires_at,omitempty"`
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
 	CreatedAt  time.Time  `json:"created_at"`
 }
 
-// registerAdmin is for whoever runs Vocabbia.
+// registerAdmin is for whoever holds the admin key: before anyone is on the team, and for scripts.
 func registerAdmin(api huma.API, rules *core.Core, secrets Secrets) {
 	admin := huma.NewGroup(api, "/admin")
 	admin.UseMiddleware(withSecret(secrets.Admin))
@@ -180,58 +181,7 @@ func registerAdmin(api huma.API, rules *core.Core, secrets Secrets) {
 		op.Hidden = true
 		op.Security = []map[string][]string{{"Admin": {}}}
 	})
-
-	huma.Register(admin, huma.Operation{
-		OperationID: "create-access-code", Method: http.MethodPost, Path: "/access-codes", DefaultStatus: http.StatusCreated,
-	}, func(ctx context.Context, in *struct {
-		Body struct {
-			Plan      string     `json:"plan" enum:"starter,creator,studio"`
-			Days      int32      `json:"days" minimum:"1" maximum:"366" doc:"Credits arrive every 30 days until then."`
-			Note      string     `json:"note,omitempty" maxLength:"200" doc:"Who it is for."`
-			ExpiresAt *time.Time `json:"expires_at,omitempty" doc:"The last moment it can be redeemed."`
-		}
-	}) (*body[struct {
-		ID   string `json:"id"`
-		Code string `json:"code" doc:"Shown once."`
-	}], error) {
-		code, row, err := rules.CreateAccessCode(ctx, core.NewAccessCode{Plan: in.Body.Plan, Days: in.Body.Days, Note: in.Body.Note, ExpiresAt: in.Body.ExpiresAt})
-		if err != nil {
-			return nil, explain(ctx, err)
-		}
-		return answer(struct {
-			ID   string `json:"id"`
-			Code string `json:"code" doc:"Shown once."`
-		}{publicID("code", row.ID), code}), nil
-	})
-
-	huma.Register(admin, huma.Operation{
-		OperationID: "list-access-codes", Method: http.MethodGet, Path: "/access-codes",
-	}, func(ctx context.Context, _ *struct{}) (*body[list[AccessCode]], error) {
-		codes, err := rules.AccessCodes(ctx)
-		if err != nil {
-			return nil, explain(ctx, err)
-		}
-		return answer(list[AccessCode]{Items: each(codes, func(c *dbgen.ListAccessCodesRow) AccessCode {
-			shown := AccessCode{publicID("code", c.ID), c.CodeHint, c.PlanID, c.DurationDays, c.Note, "", c.RedeemedAt, c.ExpiresAt, c.RevokedAt, c.CreatedAt}
-			if c.RedeemedBy != nil {
-				shown.RedeemedBy = publicID("ws", *c.RedeemedBy)
-			}
-			return shown
-		})}), nil
-	})
-
-	huma.Register(admin, huma.Operation{
-		OperationID: "revoke-access-code", Method: http.MethodDelete, Path: "/access-codes/{id}",
-	}, func(ctx context.Context, in *IDInput) (*struct{}, error) {
-		id, err := parseID("code", in.ID)
-		if err == nil {
-			err = rules.RevokeAccessCode(ctx, id)
-		}
-		if err != nil {
-			return nil, explain(ctx, err)
-		}
-		return nil, nil
-	})
+	registerCodes(admin, rules)
 
 	huma.Register(admin, huma.Operation{
 		OperationID: "set-tester", Method: http.MethodPut, Path: "/workspaces/{id}/tester", DefaultStatus: http.StatusNoContent,
@@ -244,7 +194,80 @@ func registerAdmin(api huma.API, rules *core.Core, secrets Secrets) {
 	}) (*struct{}, error) {
 		id, err := parseID("ws", in.ID)
 		if err == nil {
-			err = rules.SetTester(ctx, id, in.Body.Tester)
+			err = rules.MarkTester(ctx, core.Boss, id, in.Body.Tester)
+		}
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return nil, nil
+	})
+
+	huma.Register(admin, huma.Operation{
+		OperationID: "set-role", Method: http.MethodPut, Path: "/workspaces/{id}/role", DefaultStatus: http.StatusNoContent,
+		Summary: "Let someone into the admin panel",
+	}, func(ctx context.Context, in *roleInput) (*struct{}, error) {
+		id, err := parseID("ws", in.ID)
+		if err == nil {
+			err = rules.SetRole(ctx, core.Boss, id, in.Body.Role)
+		}
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return nil, nil
+	})
+}
+
+// registerCodes makes and ends access codes, for the team and for the admin key.
+func registerCodes(api huma.API, rules *core.Core) {
+	who := func(ctx context.Context) *core.Staff {
+		if s := staffOf(ctx); s != nil {
+			return s
+		}
+		return core.Boss
+	}
+	type codeMade struct {
+		ID   string `json:"id"`
+		Code string `json:"code" doc:"Shown once."`
+	}
+	huma.Register(api, huma.Operation{
+		OperationID: "create-access-code", Method: http.MethodPost, Path: "/access-codes", DefaultStatus: http.StatusCreated,
+	}, func(ctx context.Context, in *struct {
+		Body struct {
+			Plan      string     `json:"plan" enum:"starter,creator,studio"`
+			Days      int32      `json:"days" minimum:"1" maximum:"366" doc:"Credits arrive every 30 days until then."`
+			Note      string     `json:"note,omitempty" maxLength:"200" doc:"Who it is for."`
+			ExpiresAt *time.Time `json:"expires_at,omitempty" doc:"The last moment it can be redeemed."`
+		}
+	}) (*body[codeMade], error) {
+		code, id, err := rules.MakeCode(ctx, who(ctx), core.NewAccessCode{Plan: in.Body.Plan, Days: in.Body.Days, Note: in.Body.Note, ExpiresAt: in.Body.ExpiresAt})
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return answer(codeMade{publicID("code", id), code}), nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "list-access-codes", Method: http.MethodGet, Path: "/access-codes",
+	}, func(ctx context.Context, _ *struct{}) (*body[list[AccessCode]], error) {
+		codes, err := rules.AccessCodes(ctx)
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return answer(list[AccessCode]{Items: each(codes, func(c *dbgen.ListAccessCodesRow) AccessCode {
+			shown := AccessCode{publicID("code", c.ID), c.CodeHint, c.PlanID, c.DurationDays, c.Note, "", c.RedeemedName, c.RedeemedAt, c.ExpiresAt, c.RevokedAt, c.CreatedAt}
+			if c.RedeemedBy != nil {
+				shown.RedeemedBy = publicID("ws", *c.RedeemedBy)
+			}
+			return shown
+		})}), nil
+	})
+
+	huma.Register(api, huma.Operation{
+		OperationID: "revoke-access-code", Method: http.MethodDelete, Path: "/access-codes/{id}",
+	}, func(ctx context.Context, in *IDInput) (*struct{}, error) {
+		id, err := parseID("code", in.ID)
+		if err == nil {
+			err = rules.EndCode(ctx, who(ctx), id)
 		}
 		if err != nil {
 			return nil, explain(ctx, err)
