@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { get, type Page, say, useMe } from "@/lib/api";
 import { number } from "@/lib/languages";
+import { useFilters } from "../filters";
 import { Trouble } from "../parts";
 import { View, WithPlan } from "../studio";
 
@@ -25,8 +26,9 @@ export const Usage = () => (
 );
 
 function Days() {
-  const [span, setSpan] = useState(30);
-  const [source, setSource] = useState("");
+  const { now, set } = useFilters("days", "source");
+  const span = [7, 90].find((days) => String(days) === now.days) ?? 30;
+  const source = ["web", "telegram", "api"].includes(now.source) ? now.source : "";
   const [at, setAt] = useState<number>();
   const { data: me } = useMe();
   const { data, error } = useQuery({
@@ -56,7 +58,7 @@ function Days() {
             value={source}
             onChange={(e) => {
               setAt(undefined);
-              setSource(e.target.value);
+              set("source", e.target.value);
             }}
           >
             <option value="">Everywhere</option>
@@ -70,7 +72,7 @@ function Days() {
             value={span}
             onChange={(e) => {
               setAt(undefined);
-              setSpan(Number(e.target.value));
+              set("days", e.target.value === "30" ? "" : e.target.value);
             }}
           >
             <option value={7}>Last 7 days</option>

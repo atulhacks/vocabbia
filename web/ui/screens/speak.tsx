@@ -27,10 +27,11 @@ import {
 import { lookOf } from "@/lib/looks";
 import { play, stop, unlock, useSound } from "@/lib/sound";
 import { Portrait } from "../bia";
+import { useOwnFilters } from "../filters";
 import { Icon } from "../icons";
 import { PlayButton, Track, Trouble, Words } from "../parts";
 import { useDesk, View, WithPlan } from "../studio";
-import { about, Browse } from "../voices";
+import { about, Browse, NO_FILTERS } from "../voices";
 
 const LIVE = 5000; // Longer scripts are made in the background.
 const EXAMPLES = [
@@ -560,6 +561,7 @@ function Pick({
   pick: (voice: Voice) => void;
   close: () => void;
 }) {
+  const filters = useOwnFilters(NO_FILTERS);
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => box.current?.showModal(), []);
   return (
@@ -585,6 +587,7 @@ function Pick({
       </div>
       <div className="scroll">
         <Browse
+          filters={filters}
           chosen={chosen}
           open={(v) => {
             pick(v);

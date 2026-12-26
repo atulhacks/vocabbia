@@ -1,7 +1,7 @@
 "use client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   type ReactNode,
@@ -12,9 +12,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { makeClient, Problem, useMe } from "@/lib/api";
-import { number } from "@/lib/languages";
+import { get, type Job, makeClient, Problem, say, useJobs, useMe, useVoices } from "@/lib/api";
+import { number, spokenWords } from "@/lib/languages";
 import { stop, useSound } from "@/lib/sound";
+import { FindButton, Finder, type Group, screensFor, useFindKey } from "./finder";
 import { Icon, type IconName } from "./icons";
 import { setTheme } from "./theme";
 
@@ -94,6 +95,8 @@ export function Studio({ account, children }: { account: Account; children: Reac
     plain: false,
   });
   const [ready, setReady] = useState(false);
+  const [finding, setFinding] = useState(false);
+  useFindKey(setFinding);
   const [notice, setNotice] = useState<{ message: string; undo?: () => void }>();
   const bubble = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -125,7 +128,7 @@ export function Studio({ account, children }: { account: Account; children: Reac
     <QueryClientProvider client={client}>
       <DeskContext value={desk}>
         <div className="app">
-          <Menu account={account} />
+          <Menu account={account} find={() => setFinding(true)} />
           <main id="main" className="min-w-0">
             {children}
           </main>
@@ -143,6 +146,7 @@ export function Studio({ account, children }: { account: Account; children: Reac
               </button>
             )}
           </div>
+          {finding && <Everything staff={!!account.staff} close={() => setFinding(false)} />}
         </div>
         <SoundTrouble />
       </DeskContext>
@@ -159,7 +163,77 @@ function SoundTrouble() {
   return null;
 }
 
-function Menu({ account }: { account: Account }) {
+/** Puts earlier work back into the editor, with the voice it was made with. */
+export function useReopen() {
+  const { change, toast } = useDesk();
+  const router = useRouter();
+  return async (id: string) => {
+    try {
+      const whole = await get<Job>(`/jobs/${id}`);
+      change({ draft: whole.text ?? "", ...(whole.voice_id && { voice: whole.voice_id }) });
+      router.push("/speak");
+      return true;
+    } catch (error) {
+      toast(say(error));
+      return false;
+    }
+  };
+}
+
+/** Every screen, voice and earlier piece of work, in one search. */
+function Everything({ staff, close }: { staff: boolean; close: () => void }) {
+  const router = useRouter();
+  const { change } = useDesk();
+  const reopen = useReopen();
+  const [text, setText] = useState("");
+  const voices = useVoices({ search: text, limit: 5 }, !!text);
+  const jobs = useJobs({ search: text, limit: text ? 5 : 3 });
+  const screens = [
+    ...SCREENS,
+    { path: "/settings", name: "Settings", icon: "gear" as const },
+    ...(staff ? [{ path: "/admin", name: "Admin panel", icon: "team" as const }] : []),
+  ];
+  const work: Group = {
+    name: text ? "Your work" : "Your latest work",
+    finds: (jobs.data?.pages[0]?.items ?? [])
+      .filter((j) => j.status !== "cancelled")
+      .map((j) => ({
+        id: j.id,
+        icon: j.kind === "speech" ? "speak" : "write",
+        name: spokenWords(j.title) || "No words were heard",
+        detail: new Date(j.created_at).toLocaleDateString("en-IN", {
+          day: "numeric",
+          month: "short",
+        }),
+        go: () => void reopen(j.id),
+      })),
+  };
+  const people: Group = {
+    name: "Speak with",
+    finds: (voices.data?.pages[0]?.items ?? []).map((v) => ({
+      id: v.id,
+      icon: "voices",
+      name: v.name,
+      detail: v.tagline || v.description,
+      go: () => {
+        change({ voice: v.id });
+        router.push("/speak");
+      },
+    })),
+  };
+  const places = screensFor(screens, router.push);
+  return (
+    <Finder
+      hint="Search screens, voices and your work"
+      late={setText}
+      busy={voices.isFetching || jobs.isFetching}
+      close={close}
+      groups={text ? [places, people, work] : [work, places]}
+    />
+  );
+}
+
+function Menu({ account, find }: { account: Account; find: () => void }) {
   const path = usePathname();
   const pages = useRef<HTMLDivElement>(null);
   const { data: me } = useMe();
@@ -182,6 +256,7 @@ function Menu({ account }: { account: Account }) {
       <Link href="/speak" className="logo font-logo leading-none">
         Vocabbia
       </Link>
+      <FindButton open={find} />
       <nav aria-label="Studio">
         {MENU.map(([title, screens]) => (
           <div key={title} className="contents">
@@ -222,6 +297,18 @@ function Menu({ account }: { account: Account }) {
         </button>
       </div>
       <div ref={pages} id="pages" popover="auto" className="pages">
+        <div className="only-phone">
+          <button
+            type="button"
+            onClick={() => {
+              pages.current?.hidePopover();
+              find();
+            }}
+          >
+            <Icon name="search" />
+            Search
+          </button>
+        </div>
         <div className="only-phone">{SCREENS.filter((s) => !s.short).map((s) => link(s))}</div>
         {link({ path: "/settings", name: "Settings", icon: "gear" })}
         {account.staff && link({ path: "/admin", name: "Admin panel", icon: "team" })}

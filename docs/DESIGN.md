@@ -103,6 +103,8 @@ The front page, sign-in and unlock are big and playful. The studio is a tool peo
 - Text is Hanken Grotesk at 15px, with Anek for Devanagari. Surfaces are nearly neutral. Tangerine is only for the one main action.
 - Lists are rows with search, filters and tabs. Pressing a voice's picture plays it, and pressing its name opens its details.
 - Bia is the picture of every voice, listens while someone records, and says hello in a new voice. She never takes the place of work.
+- ⌘K or Ctrl K, or Search in the menu, finds any screen, voice or earlier piece of work. Choosing work puts it back into the editor. It is one part (`web/ui/finder.tsx`), shared with the admin panel.
+- Filters and search live in the address (`web/ui/filters.tsx`), so a view survives a reload and can be shared. History is grouped by day.
 - Words are the ones people know from other voice tools: Text to speech, Clone a voice, History, Generate.
 
 ## Screens
@@ -133,7 +135,7 @@ The studio's frame and colours, with denser tables (`web/ui/admin/`). Its patter
 - **Filters sit above the table and live in the address**, so a view can be shared and reloaded. On phones each row becomes a card.
 - **One customer:** money and work on the left, facts and history on the right. The likely action is the one tangerine button, and the rest are under More with the dangerous ones last.
 - **Dangerous things ask first**, say what will happen in plain words, name the amount on the button and want a reason.
-- **⌘K or Ctrl K** finds any screen or customer.
+- **⌘K or Ctrl K** finds any screen or customer, with the same window as the studio.
 
 ## Main flows
 

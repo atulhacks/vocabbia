@@ -7,6 +7,7 @@ import { get, say, send, useAccents, useVoice, type Voice } from "@/lib/api";
 import { countryName, languageName, placeName } from "@/lib/languages";
 import { choices, look } from "@/lib/looks";
 import { stop } from "@/lib/sound";
+import { useFilters } from "../filters";
 import { Icon } from "../icons";
 import { Trouble } from "../parts";
 import { useDesk, View } from "../studio";
@@ -19,6 +20,7 @@ const copyLink = (
 );
 
 export function Voices() {
+  const filters = useFilters("show", "search", "language", "gender", "accent");
   const [shown, setShown] = useState<Voice>();
   const [editing, setEditing] = useState<Voice>();
   const [window, setWindow] = useState<{ kind: "share" | "accent"; voice: Voice }>();
@@ -27,7 +29,7 @@ export function Voices() {
       <div className={shown ? "split" : "contents"}>
         <div className="work">
           <div className="col">
-            <Browse open={setShown} chosen={shown?.id} empty={copyLink} />
+            <Browse filters={filters} open={setShown} chosen={shown?.id} empty={copyLink} />
           </div>
         </div>
         {shown && (

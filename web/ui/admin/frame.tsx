@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
-  type KeyboardEvent,
   type ReactNode,
   useCallback,
   useContext,
@@ -15,6 +14,7 @@ import {
 } from "react";
 import { type Customer, useList } from "@/lib/admin";
 import { makeClient } from "@/lib/api";
+import { FindButton, Finder, screensFor, useFindKey } from "../finder";
 import { Icon, type IconName } from "../icons";
 import { type Account, Photo, SignOut, Themes } from "../studio";
 
@@ -63,16 +63,7 @@ export function Panel({ me, children }: { me: Account; children: ReactNode }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => bubble.current?.hidePopover(), 4500);
   }, []);
-  useEffect(() => {
-    const open = (e: globalThis.KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setFinding(true);
-      }
-    };
-    addEventListener("keydown", open);
-    return () => removeEventListener("keydown", open);
-  }, []);
+  useFindKey(setFinding);
   const office = useMemo(
     () => ({ boss: me.staff === "admin", own: me.workspace, toast }),
     [me.staff, me.workspace, toast],
@@ -88,7 +79,7 @@ export function Panel({ me, children }: { me: Account; children: ReactNode }) {
           <div ref={bubble} popover="manual" className="toast">
             <span role="status">{notice}</span>
           </div>
-          {finding && <Find close={() => setFinding(false)} />}
+          {finding && <Everything close={() => setFinding(false)} />}
         </div>
       </OfficeContext>
     </QueryClientProvider>
@@ -119,11 +110,7 @@ function Menu({ me, find }: { me: Account; find: () => void }) {
       <Link href="/admin" className="logo font-logo leading-none">
         Vocabbia <span className="mark">Admin</span>
       </Link>
-      <button type="button" className="find-open" onClick={find}>
-        <Icon name="search" />
-        <span>Search</span>
-        <kbd>⌘K</kbd>
-      </button>
+      <FindButton open={find} />
       <nav aria-label="Admin panel">
         {MENU.map(([title, screens]) => (
           <div key={title} className="contents">
@@ -164,101 +151,29 @@ function Menu({ me, find }: { me: Account; find: () => void }) {
 }
 
 /** Jump to a screen, or to anyone by name, email address, Telegram id or payment id. */
-function Find({ close }: { close: () => void }) {
-  const box = useRef<HTMLDialogElement>(null);
-  const [text, setText] = useState("");
-  const [late, setLate] = useState(""); // What was typed, once the typing stops.
-  const [at, setAt] = useState(0);
+function Everything({ close }: { close: () => void }) {
   const router = useRouter();
-  useEffect(() => box.current?.showModal(), []);
-  useEffect(() => {
-    const wait = setTimeout(() => setLate(text.trim()), 200);
-    return () => clearTimeout(wait);
-  }, [text]);
-  const people = useList<Customer>("/customers", { search: late, limit: "6" });
-  const typed = text.trim().toLowerCase();
-  const options = [
-    ...SCREENS.filter((s) => s.name.toLowerCase().includes(typed)).map((s) => ({
-      to: s.path,
-      icon: s.icon,
-      name: s.name,
-      detail: "Screen",
-    })),
-    ...(people.data?.pages[0]?.items ?? []).map((c) => ({
-      to: `/admin/customers/${c.id}`,
-      icon: "people" as IconName,
-      name: c.name,
-      detail: c.email ?? (c.telegram_id ? `Telegram ${c.telegram_id}` : "Customer"),
-    })),
-  ];
-  const chosen = Math.min(at, options.length - 1);
-  const go = (to?: string) => {
-    if (!to) return;
-    router.push(to);
-    box.current?.close();
-  };
-  const keys = (e: KeyboardEvent) => {
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return; // Still choosing a letter.
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const step = e.key === "ArrowDown" ? 1 : -1;
-      setAt((chosen + step + options.length) % (options.length || 1));
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      go(options[chosen]?.to);
-    }
-  };
+  const [text, setText] = useState("");
+  const people = useList<Customer>("/customers", { search: text, limit: "6" });
   return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape closes a dialog by itself.
-    <dialog
-      ref={box}
-      className="window finder"
-      aria-label="Search the admin panel"
-      onClose={close}
-      onClick={(e) => e.target === box.current && box.current?.close()}
-    >
-      <div>
-        <div className="search">
-          <Icon name="search" />
-          <input
-            className="field"
-            role="combobox"
-            aria-label="Search"
-            aria-expanded="true"
-            aria-controls="found"
-            aria-activedescendant={options[chosen] ? `found-${chosen}` : undefined}
-            placeholder="A name, email, Telegram ID or payment ID"
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value);
-              setAt(0);
-            }}
-            onKeyDown={keys}
-          />
-        </div>
-        <div id="found" role="listbox" aria-label="Results" className="found">
-          {options.map((o, i) => (
-            // biome-ignore lint/a11y/useKeyWithClickEvents: the search box handles the keys.
-            // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the search box.
-            <div
-              key={o.to}
-              id={`found-${i}`}
-              role="option"
-              aria-selected={i === chosen}
-              ref={(el) => {
-                if (i === chosen) el?.scrollIntoView({ block: "nearest" });
-              }}
-              onMouseMove={() => setAt(i)}
-              onClick={() => go(o.to)}
-            >
-              <Icon name={o.icon} />
-              <span className="clip">{o.name}</span>
-              <small className="clip">{o.detail}</small>
-            </div>
-          ))}
-          {!options.length && !people.isFetching && <p className="hint">Nobody matches that.</p>}
-        </div>
-      </div>
-    </dialog>
+    <Finder
+      hint="A name, email, Telegram ID or payment ID"
+      late={setText}
+      busy={people.isFetching}
+      close={close}
+      groups={[
+        screensFor(SCREENS, router.push),
+        {
+          name: "Customers",
+          finds: (people.data?.pages[0]?.items ?? []).map((c) => ({
+            id: c.id,
+            icon: "people",
+            name: c.name,
+            detail: c.email ?? (c.telegram_id ? `Telegram ${c.telegram_id}` : ""),
+            go: () => router.push(`/admin/customers/${c.id}`),
+          })),
+        },
+      ]}
+    />
   );
 }

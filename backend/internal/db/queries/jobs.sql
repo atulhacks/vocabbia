@@ -35,8 +35,12 @@ SELECT * FROM jobs WHERE id = $1 AND workspace_id = $2 AND removed_at IS NULL;
 SELECT * FROM jobs WHERE id = $1;
 
 -- name: ListJobs :many
+-- The words are looked for in what was said and in what was heard.
 SELECT * FROM jobs
  WHERE workspace_id = $1 AND removed_at IS NULL AND (sqlc.narg(before)::uuid IS NULL OR id < sqlc.narg(before))
+   AND (@kind::text = '' OR kind = @kind)
+   AND (@source::text = '' OR source = @source)
+   AND (@search::text = '' OR strpos(lower(title || ' ' || coalesce(input->>'text', '') || ' ' || coalesce(result->>'text', '')), lower(@search)) > 0)
  ORDER BY id DESC LIMIT $2;
 
 -- name: StartJob :execrows

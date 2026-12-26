@@ -72,9 +72,18 @@ func (c *Core) Job(ctx context.Context, caller *Caller, id uuid.UUID) (*dbgen.Jo
 	return &job, err
 }
 
+// JobFilter narrows the history.
+type JobFilter struct {
+	Search, Kind, Source string
+	Before               *uuid.UUID
+	Limit                int32
+}
+
 // Jobs lists the newest first. Pass the last id of one page to get the next.
-func (c *Core) Jobs(ctx context.Context, caller *Caller, before *uuid.UUID, size int32) ([]dbgen.Job, error) {
-	return c.queries.ListJobs(ctx, dbgen.ListJobsParams{WorkspaceID: caller.Workspace, Before: before, Limit: size})
+func (c *Core) Jobs(ctx context.Context, caller *Caller, f JobFilter) ([]dbgen.Job, error) {
+	return c.queries.ListJobs(ctx, dbgen.ListJobsParams{
+		WorkspaceID: caller.Workspace, Before: f.Before, Limit: f.Limit, Kind: f.Kind, Source: f.Source, Search: strings.TrimSpace(f.Search),
+	})
 }
 
 // Cancel stops a job that no worker has started, and returns its credits.

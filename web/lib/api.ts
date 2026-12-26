@@ -17,6 +17,7 @@ export interface Voice {
 export interface Job {
   id: string;
   kind: "speech" | "transcription";
+  source: "web" | "telegram" | "api";
   status: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   title: string;
   text?: string;
@@ -130,8 +131,9 @@ export const voicesPath = (q: VoiceQuery, cursor = "") => {
     if (value) query.set(name, String(value));
   return `/voices?${query}`;
 };
-export const useVoices = (q: VoiceQuery) =>
+export const useVoices = (q: VoiceQuery, on = true) =>
   useInfiniteQuery({
+    enabled: on,
     queryKey: ["voices", q],
     queryFn: ({ pageParam }) => get<Page<Voice>>(voicesPath(q, pageParam)),
     initialPageParam: "",
@@ -160,12 +162,25 @@ export interface Word {
 export const useWords = () =>
   useQuery({ queryKey: ["words"], queryFn: async () => (await get<Page<Word>>("/words")).items });
 
-export const useJobs = () =>
+export interface JobQuery {
+  search?: string;
+  kind?: string;
+  source?: string;
+  limit?: number;
+}
+export const useJobs = (q: JobQuery = {}, on = true) =>
   useInfiniteQuery({
-    queryKey: ["jobs"],
-    queryFn: ({ pageParam }) => get<Page<Job>>(`/jobs?limit=20&cursor=${pageParam}`),
+    queryKey: ["jobs", q],
+    enabled: on,
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams();
+      for (const [name, value] of Object.entries({ limit: 20, ...q, cursor: pageParam }))
+        if (value) query.set(name, String(value));
+      return get<Page<Job>>(`/jobs?${query}`);
+    },
     initialPageParam: "",
     getNextPageParam: (page) => page.next_cursor || undefined,
+    placeholderData: (previous) => previous,
     // Long scripts keep going while someone waits here.
     refetchInterval: (query) =>
       query.state.data?.pages[0]?.items.some((j) => j.status === "queued" || j.status === "running")

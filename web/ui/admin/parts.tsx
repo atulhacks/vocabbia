@@ -1,7 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { type Customer, PAID } from "@/lib/admin";
 import { say } from "@/lib/api";
@@ -26,88 +25,6 @@ export function State({ of: c }: { of: Customer }) {
 }
 export const TestMoney = () => <Tag tone="warm">Test money</Tag>;
 export const paidWith = (c: Customer) => (c.provider ? PAID[c.provider] : "");
-
-/** Filters live in the address, so a view can be shared, reloaded and returned to. */
-export function useFilters<Name extends string>(...names: Name[]) {
-  const query = useSearchParams();
-  const now = Object.fromEntries(names.map((n) => [n, query.get(n) ?? ""])) as Record<Name, string>;
-  const set = (name: Name, value: string) => {
-    const next = new URLSearchParams(location.search);
-    if (value) next.set(name, value);
-    else next.delete(name);
-    history.replaceState(null, "", next.size ? `?${next}` : location.pathname);
-  };
-  const clear = () => history.replaceState(null, "", location.pathname);
-  return { now, set, clear, any: names.some((n) => now[n]) };
-}
-
-/** A search box that waits until the typing stops. */
-export function SearchBox({
-  value,
-  change,
-  label,
-}: {
-  value: string;
-  change(text: string): void;
-  label: string;
-}) {
-  const [text, setText] = useState(value);
-  const latest = useRef(change);
-  latest.current = change;
-  const kept = useRef(value);
-  useEffect(() => {
-    if (value !== kept.current) setText(value); // Cleared from outside.
-    kept.current = value;
-  }, [value]);
-  useEffect(() => {
-    const wait = setTimeout(() => {
-      if (text.trim() === kept.current) return;
-      kept.current = text.trim();
-      latest.current(kept.current);
-    }, 250);
-    return () => clearTimeout(wait);
-  }, [text]);
-  return (
-    <div className="search">
-      <Icon name="search" />
-      <input
-        className="field"
-        type="search"
-        aria-label={label}
-        placeholder={label}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-    </div>
-  );
-}
-
-export function Choice({
-  label,
-  value,
-  change,
-  options,
-}: {
-  label: string;
-  value: string;
-  change(value: string): void;
-  options: (readonly [string, string])[];
-}) {
-  return (
-    <select
-      className="field"
-      aria-label={label}
-      value={value}
-      onChange={(e) => change(e.target.value)}
-    >
-      {options.map(([v, name]) => (
-        <option key={v} value={v}>
-          {name}
-        </option>
-      ))}
-    </select>
-  );
-}
 
 /** A table that turns into cards when there is little room. Cells carry their own label for that. */
 export const Grid = ({

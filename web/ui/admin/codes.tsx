@@ -3,11 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { act, type Code, PLANS, planName, useLook, when } from "@/lib/admin";
 import { type Page, say } from "@/lib/api";
+import { Choice } from "../filters";
 import { Icon } from "../icons";
 import { Trouble } from "../parts";
 import { View } from "../studio";
 import { useOffice } from "./frame";
-import { Ask, Choice, CustomerLink, Grid, Tag, Waiting } from "./parts";
+import { Ask, CustomerLink, Grid, Tag, Waiting } from "./parts";
 
 const open = (c: Code) =>
   !c.redeemed_at && !c.revoked_at && !(c.expires_at && new Date(c.expires_at) < new Date());

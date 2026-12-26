@@ -408,6 +408,9 @@ func (q *Queries) LatestVoiceAudio(ctx context.Context, arg LatestVoiceAudioPara
 const listJobs = `-- name: ListJobs :many
 SELECT id, workspace_id, api_key_id, kind, source, status, voice_id, title, input, result, output_asset_id, credits_used, error_code, idempotency_key, request_hash, created_at, started_at, finished_at, removed_at, background FROM jobs
  WHERE workspace_id = $1 AND removed_at IS NULL AND ($3::uuid IS NULL OR id < $3)
+   AND ($4::text = '' OR kind = $4)
+   AND ($5::text = '' OR source = $5)
+   AND ($6::text = '' OR strpos(lower(title || ' ' || coalesce(input->>'text', '') || ' ' || coalesce(result->>'text', '')), lower($6)) > 0)
  ORDER BY id DESC LIMIT $2
 `
 
@@ -415,10 +418,21 @@ type ListJobsParams struct {
 	WorkspaceID uuid.UUID
 	Limit       int32
 	Before      *uuid.UUID
+	Kind        string
+	Source      string
+	Search      string
 }
 
+// The words are looked for in what was said and in what was heard.
 func (q *Queries) ListJobs(ctx context.Context, arg ListJobsParams) ([]Job, error) {
-	rows, err := q.db.Query(ctx, listJobs, arg.WorkspaceID, arg.Limit, arg.Before)
+	rows, err := q.db.Query(ctx, listJobs,
+		arg.WorkspaceID,
+		arg.Limit,
+		arg.Before,
+		arg.Kind,
+		arg.Source,
+		arg.Search,
+	)
 	if err != nil {
 		return nil, err
 	}

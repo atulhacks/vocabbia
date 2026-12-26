@@ -563,7 +563,7 @@
   .search {
     position: relative;
   }
-  .search svg {
+  .search > svg {
     position: absolute;
     left: 14px;
     top: 13px;
@@ -950,6 +950,95 @@
     justify-content: space-between;
   }
 
+  .find-open {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 38px;
+    padding: 0 8px 0 10px;
+    border: 1px solid var(--color-edge);
+    border-radius: 10px;
+    background: var(--color-raised);
+    color: var(--color-quiet);
+    cursor: pointer;
+  }
+  .find-open:hover {
+    color: var(--color-ink);
+  }
+  .find-open svg {
+    width: 17px;
+    height: 17px;
+  }
+  .find-open kbd {
+    margin-left: auto;
+    font: inherit;
+    font-size: 12px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--color-press);
+  }
+  /* Search everything */
+  .app dialog.finder {
+    margin-top: 12svh;
+    padding: 0;
+    width: min(600px, calc(100% - 24px));
+  }
+  .app dialog.finder[open] > * {
+    padding: 12px;
+    gap: 8px;
+  }
+  .found {
+    max-height: 50svh;
+    overflow: auto;
+    scroll-padding: 6px;
+  }
+  .found .find {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 42px;
+    padding: 0 12px;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  .found svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    color: var(--color-quiet);
+  }
+  .found small {
+    font-size: 13px;
+    color: var(--color-quiet);
+    max-width: 45%;
+    flex: none;
+    margin-left: auto;
+  }
+  .found [aria-selected="true"] {
+    background: var(--color-press);
+  }
+  .found p {
+    padding: 10px 12px 4px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-quiet);
+  }
+  .finder .search {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .day {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-quiet);
+    padding: 22px 0 6px;
+  }
+  .contents:first-child > .day {
+    padding-top: 4px;
+  }
+
   @media (max-width: 1080px) {
     .split {
       grid-template-columns: minmax(0, 1fr) 300px;
@@ -1122,7 +1211,8 @@
       display: none;
     }
     .filters .field {
-      flex: 1;
+      flex: 1 1 40%;
+      min-width: 0;
       max-width: none;
     }
   }

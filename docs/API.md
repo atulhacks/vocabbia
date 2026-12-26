@@ -30,7 +30,7 @@ Base address: `https://api.<your-domain>/v1`. JSON in, JSON or audio out. The re
 |---|---|---|
 | `POST /speech` | Speak up to 5,000 characters; the audio streams while it is made | 1 per character |
 | `POST /speech/jobs` | Longer scripts, up to the plan's limit; returns a job | 1 per character |
-| `GET /jobs`, `GET /jobs/{id}` | History and progress | 0 |
+| `GET /jobs`, `GET /jobs/{id}` | History and progress. The list takes `search`, `kind` and `source` | 0 |
 | `POST /jobs/{id}/cancel` | Stop a waiting job and return its credits | 0 |
 | `GET /jobs/{id}/audio` | Download or replay, for 90 days | 0 |
 | `GET /voices`, `GET /voices/{id}` | Library and own voices, with search and filters | 0 |

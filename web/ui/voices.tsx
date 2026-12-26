@@ -6,6 +6,7 @@ import { languageName, placeName, spoken } from "@/lib/languages";
 import { look, lookOf } from "@/lib/looks";
 import { toggle, useSound } from "@/lib/sound";
 import { Portrait } from "./bia";
+import { type Filters, SearchBox } from "./filters";
 import { Icon } from "./icons";
 import { Empty, Trouble } from "./parts";
 import { useDesk } from "./studio";
@@ -72,74 +73,58 @@ export function Save({ voice }: { voice: Voice }) {
   );
 }
 
-const TABS: [string, VoiceQuery][] = [
-  ["Explore", { owner: "library" }],
-  ["My voices", { owner: "mine" }],
-  ["Shared with me", { owner: "shared" }],
-  ["Saved", { favourites: true }],
+const TABS: [show: string, name: string, query: VoiceQuery][] = [
+  ["", "Explore", { owner: "library" }],
+  ["mine", "My voices", { owner: "mine" }],
+  ["shared", "Shared with me", { owner: "shared" }],
+  ["saved", "Saved", { favourites: true }],
 ];
+export const NO_FILTERS = {
+  show: "",
+  search: "",
+  language: "",
+  gender: "",
+  accent: "",
+};
 
 /** Search, filters and the list. Used by the library, and by the window that picks a voice. */
 export function Browse({
   open,
   chosen,
   empty,
-  start = 0,
+  filters: { now, set, change },
 }: {
   open: (voice: Voice) => void;
   chosen?: string;
   empty?: ReactNode;
-  start?: number;
+  filters: Filters<keyof typeof NO_FILTERS>;
 }) {
-  const [tab, setTab] = useState(start);
-  const [typed, setTyped] = useState("");
-  const [search, setSearch] = useState("");
-  const [language, setLanguage] = useState("");
-  const [gender, setGender] = useState("");
-  const [accent, setAccent] = useState("");
+  const { show, search, language, gender, accent } = now;
+  const tab = TABS.find(([key]) => key === show) ?? TABS[0];
   const places = [
     ...new Set(
       (useAccents().data ?? []).filter((a) => a.language === language).map((a) => a.locale),
     ),
   ];
-  useEffect(() => {
-    const wait = setTimeout(() => setSearch(typed.trim()), 250);
-    return () => clearTimeout(wait);
-  }, [typed]);
-  const list = useVoices({ ...TABS[tab]?.[1], search, language, gender, accent, limit: 40 });
+  const list = useVoices({ ...tab?.[2], search, language, gender, accent, limit: 40 });
   const voices = list.data?.pages.flatMap((p) => p.items) ?? [];
   const filtered = !!(search || language || gender || accent);
-  const clear = () => {
-    setTyped("");
-    setSearch("");
-    setLanguage("");
-    setGender("");
-    setAccent("");
-  };
+  const clear = () => change({ ...NO_FILTERS, show });
 
   return (
     <>
       <div className="find">
-        <div className="search">
-          <Icon name="search" />
-          <input
-            className="field"
-            type="search"
-            placeholder="Search by name or describe a voice"
-            aria-label="Search voices"
-            value={typed}
-            onChange={(e) => setTyped(e.target.value)}
-          />
-        </div>
+        <SearchBox
+          value={search}
+          change={(text) => set("search", text)}
+          label="Search by name or describe a voice"
+        />
         <div className="filters">
           <select
             className="field"
             aria-label="Language"
             value={language}
-            onChange={(e) => {
-              setLanguage(e.target.value);
-              setAccent("");
-            }}
+            onChange={(e) => change({ language: e.target.value, accent: "" })}
           >
             <option value="">Any language</option>
             {spoken.map((l) => (
@@ -153,7 +138,7 @@ export function Browse({
               className="field"
               aria-label="Accent"
               value={accent}
-              onChange={(e) => setAccent(e.target.value)}
+              onChange={(e) => set("accent", e.target.value)}
             >
               <option value="">Any accent</option>
               {places.map((p) => (
@@ -167,7 +152,7 @@ export function Browse({
             className="field"
             aria-label="Gender"
             value={gender}
-            onChange={(e) => setGender(e.target.value)}
+            onChange={(e) => set("gender", e.target.value)}
           >
             <option value="">Any gender</option>
             <option value="feminine">Female</option>
@@ -183,8 +168,13 @@ export function Browse({
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields. */}
       <div className="tabline" role="group" aria-label="Show">
-        {TABS.map(([name], i) => (
-          <button key={name} type="button" aria-pressed={i === tab} onClick={() => setTab(i)}>
+        {TABS.map(([key, name]) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={key === tab?.[0]}
+            onClick={() => set("show", key)}
+          >
             {name}
           </button>
         ))}
@@ -221,11 +211,11 @@ export function Browse({
         >
           Try fewer words, or another language.
         </Empty>
-      ) : tab === 1 ? (
+      ) : show === "mine" ? (
         <Empty title="No voices of your own yet" action={empty}>
           Upload or record ten seconds of talking to make one.
         </Empty>
-      ) : tab === 2 ? (
+      ) : show === "shared" ? (
         <Empty title="No shared voices yet" face={look("night")}>
           When someone sends you a link to their voice, it appears here.
         </Empty>

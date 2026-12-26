@@ -57,6 +57,7 @@ func showVoice(v *dbgen.Voice, favourite bool, viewer uuid.UUID) Voice {
 type Job struct {
 	ID          string         `json:"id" example:"job_0198c5b2-7f0e-7c11-9f4b-3a1f0a6b2c3d"`
 	Kind        string         `json:"kind"`
+	Source      string         `json:"source" enum:"web,telegram,api" doc:"Where it was made."`
 	Status      string         `json:"status" enum:"queued,running,succeeded,failed,cancelled"`
 	Title       string         `json:"title" doc:"The first words of the text."`
 	Text        string         `json:"text,omitempty" doc:"What was said, or what was heard. Left out of lists."`
@@ -72,7 +73,7 @@ type Job struct {
 
 func showJob(j *dbgen.Job, whole bool) Job {
 	job := Job{
-		ID: publicID("job", j.ID), Kind: j.Kind, Status: j.Status, Title: j.Title, CreditsUsed: j.CreditsUsed,
+		ID: publicID("job", j.ID), Kind: j.Kind, Source: j.Source, Status: j.Status, Title: j.Title, CreditsUsed: j.CreditsUsed,
 		HasAudio: j.OutputAssetID != nil, CreatedAt: j.CreatedAt, FinishedAt: j.FinishedAt,
 	}
 	if j.VoiceID != nil {

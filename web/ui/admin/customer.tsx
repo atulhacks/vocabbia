@@ -14,10 +14,11 @@ import {
 } from "@/lib/admin";
 import { say } from "@/lib/api";
 import { languageName, number } from "@/lib/languages";
+import { Choice } from "../filters";
 import { Icon } from "../icons";
 import { Trouble } from "../parts";
 import { useOffice } from "./frame";
-import { Ask, Choice, Grid, paidWith, State, Tag, TestMoney, Waiting } from "./parts";
+import { Ask, Grid, paidWith, State, Tag, TestMoney, Waiting } from "./parts";
 import { PaymentTable } from "./payments";
 
 type Doing = "credits" | "plan" | "end" | "suspend" | "restore" | "tester" | "role";

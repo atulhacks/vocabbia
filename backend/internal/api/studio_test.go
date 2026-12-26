@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -415,4 +416,29 @@ func TestNothingOpensWithoutAPlan(t *testing.T) {
 	if me.Plan != nil || me.Credits.Available != 0 {
 		t.Errorf("me: %+v", me)
 	}
+}
+
+func TestFindingEarlierWork(t *testing.T) {
+	w := newWorld(t)
+	me, other := w.person("meera@example.com", "creator"), w.person("other@example.com", "creator")
+	voice := w.voiceAs(me, "asha")
+	for _, text := range []string{"Good morning. The parcel leaves today, and the MANGO sweets are in it.", "नमस्ते दुनिया", "100% sure_thing"} {
+		if r := w.as(me, "POST", "/v1/speech", map[string]any{"voice_id": voice, "text": text}); r.status != 200 {
+			t.Fatal(r.status)
+		}
+	}
+	if r := w.as(other, "POST", "/v1/speech", map[string]any{"voice_id": voice, "text": "a mango of someone else"}); r.status != 200 {
+		t.Fatal(r.status)
+	}
+	for query, found := range map[string]int{
+		"": 3, "?search=mango": 1, "?search=" + url.QueryEscape("दुनिया"): 1, "?search=" + url.QueryEscape("%"): 1, "?search=_": 1, "?search=nowhere": 0,
+		"?kind=speech": 3, "?kind=transcription": 0, "?source=web": 3, "?source=telegram": 0, "?source=web&search=sure": 1,
+	} {
+		var jobs list[Job]
+		w.get(w.as(me, "GET", "/v1/jobs"+query, nil), 200, &jobs)
+		if len(jobs.Items) != found {
+			t.Errorf("%s found %d, want %d", query, len(jobs.Items), found)
+		}
+	}
+	w.want(w.as(me, "GET", "/v1/jobs?kind=dance", nil), 400, "invalid_request")
 }

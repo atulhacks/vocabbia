@@ -2,22 +2,11 @@
 import { useState } from "react";
 import { act, type Money, money, PAID, planName, useList, when } from "@/lib/admin";
 import { say } from "@/lib/api";
+import { Choice, SearchBox, useFilters } from "../filters";
 import { Trouble } from "../parts";
 import { View } from "../studio";
 import { useOffice } from "./frame";
-import {
-  Ask,
-  Choice,
-  CustomerLink,
-  Grid,
-  More,
-  Nothing,
-  SearchBox,
-  Tag,
-  TestMoney,
-  useFilters,
-  Waiting,
-} from "./parts";
+import { Ask, CustomerLink, Grid, More, Nothing, Tag, TestMoney, Waiting } from "./parts";
 
 export function Payments() {
   const { now, set, clear, any } = useFilters("search", "provider", "refunded");

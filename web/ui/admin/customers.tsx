@@ -2,20 +2,18 @@
 import { type Customer, PLANS, useList, when } from "@/lib/admin";
 import { say } from "@/lib/api";
 import { number } from "@/lib/languages";
+import { Choice, SearchBox, useFilters } from "../filters";
 import { Trouble } from "../parts";
 import { View } from "../studio";
 import {
-  Choice,
   CustomerLink,
   Grid,
   More,
   Nothing,
   paidWith,
-  SearchBox,
   State,
   Tag,
   TestMoney,
-  useFilters,
   Waiting,
 } from "./parts";
 

@@ -1,43 +1,96 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { get, type Job, say, send, useJobs, useVoice } from "@/lib/api";
+import { type Job, say, send, useJobs, useVoice } from "@/lib/api";
 import { number, spokenWords } from "@/lib/languages";
 import { stop } from "@/lib/sound";
+import { Choice, SearchBox, useFilters } from "../filters";
 import { Icon } from "../icons";
 import { Empty, PlayButton, Trouble } from "../parts";
-import { useDesk, View } from "../studio";
+import { useDesk, useReopen, View } from "../studio";
 
 export function Library() {
-  const jobs = useJobs();
+  const { now, set, clear, any } = useFilters("search", "kind", "source");
+  const jobs = useJobs(now);
   const list =
     jobs.data?.pages.flatMap((p) => p.items).filter((j) => j.status !== "cancelled") ?? [];
+  const days = Map.groupBy(list, (j) => day(j.created_at));
   return (
     <View title="History">
       <div className="work">
         <div className="col">
+          {(any || list.length > 0) && (
+            <div className="find">
+              <SearchBox
+                value={now.search}
+                change={(v) => set("search", v)}
+                label="Search what was said or heard"
+              />
+              <div className="filters">
+                <Choice
+                  label="Kind"
+                  value={now.kind}
+                  change={(v) => set("kind", v)}
+                  options={[
+                    ["", "Everything"],
+                    ["speech", "Speech"],
+                    ["transcription", "Transcripts"],
+                  ]}
+                />
+                <Choice
+                  label="Made in"
+                  value={now.source}
+                  change={(v) => set("source", v)}
+                  options={[
+                    ["", "Made anywhere"],
+                    ["web", "Studio"],
+                    ["telegram", "Telegram"],
+                    ["api", "API"],
+                  ]}
+                />
+                {any && (
+                  <button type="button" className="btn plain" onClick={clear}>
+                    Clear
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           {jobs.error && <Trouble>{say(jobs.error)}</Trouble>}
           {list.length > 0 ? (
             <div className="rows">
-              {list.map((j) => (
-                <Item key={j.id} job={j} />
+              {[...days].map(([name, items]) => (
+                <section key={name} aria-label={name} className="contents">
+                  <h2 className="day">{name}</h2>
+                  {items.map((j) => (
+                    <Item key={j.id} job={j} />
+                  ))}
+                </section>
               ))}
             </div>
+          ) : jobs.isPlaceholderData || !jobs.data ? null : any ? (
+            <Empty
+              title="Nothing matches"
+              action={
+                <button type="button" className="btn ghost" onClick={clear}>
+                  Clear filters
+                </button>
+              }
+            >
+              Try fewer words, or look in another place.
+            </Empty>
           ) : (
-            jobs.data && (
-              <Empty
-                title="Nothing here yet"
-                action={
-                  <Link href="/speak" className="btn main">
-                    Open Text to speech
-                  </Link>
-                }
-              >
-                Everything you generate or transcribe is kept here.
-              </Empty>
-            )
+            <Empty
+              title="Nothing here yet"
+              action={
+                <Link href="/speak" className="btn main">
+                  Open Text to speech
+                </Link>
+              }
+            >
+              Everything you generate or transcribe is kept here.
+            </Empty>
           )}
           {jobs.hasNextPage && (
             <button
@@ -60,24 +113,28 @@ export function Library() {
   );
 }
 
-const when = (date: string) => {
+const day = (date: string) => {
   const then = new Date(date);
   const days = Math.round(
     (new Date().setHours(0, 0, 0, 0) - new Date(date).setHours(0, 0, 0, 0)) / 864e5,
   );
-  const time = then.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
-  return days === 0
-    ? `Today, ${time}`
-    : days === 1
-      ? `Yesterday, ${time}`
-      : then.toLocaleDateString("en-IN", { day: "numeric", month: "long" });
+  if (days < 2) return days === 1 ? "Yesterday" : "Today";
+  return then.toLocaleDateString("en-IN", {
+    weekday: days < 7 ? "long" : undefined,
+    day: "numeric",
+    month: "long",
+    year: then.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+  });
 };
+const hour = (date: string) =>
+  new Date(date).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+const FROM = { web: "", telegram: ", in Telegram", api: ", through the API" };
 
 function Item({ job }: { job: Job }) {
   const voice = useVoice(job.voice_id).data;
-  const { change, toast } = useDesk();
+  const { toast } = useDesk();
+  const reopen = useReopen();
   const [busy, setBusy] = useState(false);
-  const router = useRouter();
   const client = useQueryClient();
   const speech = job.kind === "speech";
   const running = job.status === "queued" || job.status === "running";
@@ -86,14 +143,7 @@ function Item({ job }: { job: Job }) {
 
   const edit = async () => {
     setBusy(true);
-    try {
-      const whole = await get<Job>(`/jobs/${job.id}`);
-      change({ draft: whole.text ?? "", ...(voice && { voice: voice.id }) });
-      router.push("/speak");
-    } catch (error) {
-      toast(say(error));
-      setBusy(false);
-    }
+    if (!(await reopen(job.id))) setBusy(false);
   };
   const remove = async () => {
     stop();
@@ -130,7 +180,8 @@ function Item({ job }: { job: Job }) {
           <b>{spokenWords(job.title) || "No words were heard"}</b>
         </span>
         <small>
-          {speech ? (voice?.name ?? "Deleted voice") : "Transcript"}, {when(job.created_at)}
+          {speech ? (voice?.name ?? "Deleted voice") : "Transcript"}, {hour(job.created_at)}
+          {FROM[job.source]}
           {running &&
             (job.progress
               ? `. Part ${job.progress.parts_done} of ${job.progress.parts_total}`

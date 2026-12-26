@@ -188,6 +188,9 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 	}, func(ctx context.Context, in *struct {
 		Cursor string `query:"cursor"`
 		Limit  int32  `query:"limit" minimum:"1" maximum:"100" default:"20"`
+		Search string `query:"search" maxLength:"100" doc:"Words that were said or heard."`
+		Kind   string `query:"kind" enum:"speech,transcription"`
+		Source string `query:"source" enum:"web,telegram,api" doc:"Where it was made."`
 	}) (*body[list[Job]], error) {
 		var before *uuid.UUID
 		if in.Cursor != "" {
@@ -197,7 +200,7 @@ func registerCustomer(api huma.API, rules *core.Core, secrets Secrets) {
 			}
 			before = &id
 		}
-		jobs, err := rules.Jobs(ctx, caller(ctx), before, in.Limit)
+		jobs, err := rules.Jobs(ctx, caller(ctx), core.JobFilter{Before: before, Limit: in.Limit, Search: in.Search, Kind: in.Kind, Source: in.Source})
 		if err != nil {
 			return nil, explain(ctx, err)
 		}
