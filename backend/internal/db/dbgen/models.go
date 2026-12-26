@@ -12,16 +12,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type AbuseReport struct {
-	ID            uuid.UUID
-	ReporterEmail string
-	Details       string
-	VoiceID       *uuid.UUID
-	Status        string
-	CreatedAt     time.Time
-	ResolvedAt    *time.Time
-}
-
 type AccessCode struct {
 	ID           uuid.UUID
 	CodeHash     []byte
@@ -35,6 +25,13 @@ type AccessCode struct {
 	RevokedAt    *time.Time
 	CreatedAt    time.Time
 	Note         string
+}
+
+type Alert struct {
+	Name   string
+	Title  string
+	Since  time.Time
+	ToldAt *time.Time
 }
 
 type ApiKey struct {
@@ -156,6 +153,23 @@ type LinkCode struct {
 	WorkspaceID uuid.UUID
 	ExpiresAt   time.Time
 	UsedAt      *time.Time
+}
+
+type Message struct {
+	ID          uuid.UUID
+	Email       string
+	Details     string
+	VoiceID     *uuid.UUID
+	Status      string
+	CreatedAt   time.Time
+	ResolvedAt  *time.Time
+	Topic       string
+	Name        string
+	Link        string
+	WorkspaceID *uuid.UUID
+	Sender      []byte
+	Note        string
+	ToldAt      *time.Time
 }
 
 type Payment struct {

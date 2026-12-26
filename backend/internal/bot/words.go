@@ -56,7 +56,7 @@ type words struct {
 	Bill, BillAbout, Pay, PlanOpen, Renewed, PaidTwice, NoStars, OldBill     string
 	Stop, AskStop, YesStop, GoOn, RefundTest, Refunded                       string
 	TypeCode, WrongCode, KeepCode, HavePlan, SoldOut, NotOnSale, PayHelp     string
-	PayHelpWho, Terms, Help, TryNow, WhichWords                              string
+	PayHelpWho, Terms, AllTerms, Report, Help, TryNow, WhichWords            string
 	Tips                                                                     []tip
 	NoPlan, NoCredits, Refill, Busy, Asleep, VoicesFull, BadAudio, TooLong   string
 	Gone, VoiceGone, CannotSay, AlreadyDone, TooBig, NotSent, Broken, Paused string
@@ -238,7 +238,7 @@ var english = &words{
 	HavePlan: "You already have a plan. Stop that one first, then pick a new one.", SoldOut: "This plan is full right now. Try a smaller one, or come back soon.",
 	NotOnSale: "Plans aren't on sale here yet. If you have a code, you can start right away!",
 	PayHelp:   "<b>Help with a payment</b>\n\nTo stop paying, open ⭐ My plan and tap Stop renewing. Payments made on the website are changed there.", PayHelpWho: "For anything else, write to @%s and say what happened.",
-	Terms:      "<b>The rules</b>\n\n1. Only copy a voice if its owner said yes.\n2. Don't use voices to trick or hurt anyone.\n3. Plans renew every 30 days until you stop them. Credits last until the plan renews.\n4. You must be 18 or older to have an account.\n\nNeed help with a payment? /paysupport",
+	Terms: "<b>The rules</b>\n\n1. Only copy a voice if its owner said yes.\n2. Don't use voices to trick or hurt anyone.\n3. Plans renew every 30 days until you stop them. Credits last until the plan renews.\n4. You must be 18 or older to have an account.\n\nNeed help with a payment? /paysupport", AllTerms: "📄 All of it", Report: "🚨 Report a voice",
 	Help:       "<b>What would you like to do?</b>",
 	TryNow:     "👉 Try it now",
 	WhichWords: "Which language should I use for my messages?",
@@ -413,7 +413,7 @@ var hindi = &words{
 	HavePlan: "आपके पास पहले से प्लान है। पहले उसे रोकिए, फिर नया चुनिए।", SoldOut: "यह प्लान अभी भरा हुआ है। छोटा प्लान चुनिए, या थोड़े दिन बाद आइए।",
 	NotOnSale: "यहाँ प्लान की बिक्री अभी शुरू नहीं हुई है। अगर आपके पास कोड है, तो अभी शुरू कर सकते हैं!",
 	PayHelp:   "<b>पेमेंट में मदद</b>\n\nपेमेंट रोकने के लिए ⭐ मेरा प्लान खोलिए और “आगे न बढ़ाइए” पर टैप कीजिए। वेबसाइट पर किया गया पेमेंट वहीं बदला जाता है।", PayHelpWho: "कुछ और हो तो @%s को लिखकर बताइए कि क्या हुआ।",
-	Terms:      "<b>नियम</b>\n\n1. किसी की आवाज़ तभी सिखाइए जब उसने हाँ कहा हो।\n2. आवाज़ों से किसी को धोखा या नुकसान मत दीजिए।\n3. प्लान हर 30 दिन में आगे बढ़ता है, जब तक आप न रोकें। क्रेडिट अगले महीने की शुरुआत तक चलते हैं।\n4. अकाउंट के लिए उम्र 18 साल या ज़्यादा होनी चाहिए।\n\nपेमेंट में मदद चाहिए? /paysupport",
+	Terms: "<b>नियम</b>\n\n1. किसी की आवाज़ तभी सिखाइए जब उसने हाँ कहा हो।\n2. आवाज़ों से किसी को धोखा या नुकसान मत दीजिए।\n3. प्लान हर 30 दिन में आगे बढ़ता है, जब तक आप न रोकें। क्रेडिट अगले महीने की शुरुआत तक चलते हैं।\n4. अकाउंट के लिए उम्र 18 साल या ज़्यादा होनी चाहिए।\n\nपेमेंट में मदद चाहिए? /paysupport", AllTerms: "📄 पूरे नियम", Report: "🚨 आवाज़ की शिकायत",
 	Help:       "<b>आप क्या करना चाहते हैं?</b>",
 	TryNow:     "👉 अभी आज़माइए",
 	WhichWords: "मैं आपसे किस भाषा में बात करूँ?",

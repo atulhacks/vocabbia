@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -39,6 +40,12 @@ type Core struct {
 	webhooks *webhook.Sender
 	office   *cartesia.Client // knows what we used, but cannot speak
 	telegram *telegram.Client
+	balance  struct { // what Cartesia last said is left
+		sync.Mutex
+		asked time.Time
+		left  int64
+		known bool
+	}
 }
 
 // Options change how Core behaves.
@@ -76,7 +83,10 @@ func New(log *slog.Logger, pool *pgxpool.Pool, provider *cartesia.Client, store 
 	if o.Telegram == nil {
 		o.Telegram = telegram.New("", "")
 	}
-	return &Core{log, pool, dbgen.New(pool), provider, store, queue, o.Slots, o.Patience, o.Till, o.ForSale, o.Stars, o.Webhooks, o.Office, o.Telegram}, nil
+	return &Core{
+		log: log, pool: pool, queries: dbgen.New(pool), provider: provider, store: store, queue: queue, slots: o.Slots, patience: o.Patience,
+		till: o.Till, forSale: o.ForSale, stars: o.Stars, webhooks: o.Webhooks, office: o.Office, telegram: o.Telegram,
+	}, nil
 }
 
 // Caller is who a request acts for, already checked.

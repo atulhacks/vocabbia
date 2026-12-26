@@ -27,6 +27,7 @@ type Settings struct {
 	API     string // where our own API is
 	Key     string // lets the bot in there
 	Address string // where Telegram can reach us, or empty on a developer's computer
+	Website string // where the full terms are, or empty
 	Support string // the Telegram name of whoever helps customers, without the @
 	Server  string // Only tests change this.
 }

@@ -35,6 +35,7 @@ type world struct {
 	rules    *core.Core
 	provider *cartesiatest.Server
 	till     *razorpaytest.Server
+	told     *told
 }
 
 func newWorld(t *testing.T) *world {
@@ -51,7 +52,8 @@ func newWorld(t *testing.T) *world {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stars := fakeStars(t)
+	heard := &told{}
+	stars := fakeStars(t, heard)
 	rules, err := core.New(log, pool, client, store, core.Options{Slots: 5, Patience: 3 * time.Second, Till: money, ForSale: 1_100_000, Webhooks: sender, Office: client, Telegram: stars})
 	if err != nil {
 		t.Fatal(err)
@@ -61,7 +63,7 @@ func newWorld(t *testing.T) *world {
 	}
 	server := httptest.NewServer(New(log, healthy(), rules, Secrets{Internal: "internal", Admin: "admin", Anyone: true}))
 	t.Cleanup(server.Close)
-	return &world{t, server.URL, pool, rules, provider, till}
+	return &world{t, server.URL, pool, rules, provider, till, heard}
 }
 
 func (w *world) work() {

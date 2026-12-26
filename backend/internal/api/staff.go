@@ -163,6 +163,7 @@ type Overview struct {
 	Sold     int64      `json:"credits_sold"`
 	ForSale  int64      `json:"credits_for_sale"`
 	Usage    []Everyday `json:"usage" nullable:"false"`
+	Unread   int64      `json:"unread" doc:"Messages nobody has answered."`
 }
 
 // Income is what one plan brings in each month, paid one way.
@@ -275,7 +276,7 @@ func registerStaff(api huma.API, checks Checks, rules *core.Core, secrets Secret
 		return answer(Overview{
 			Test: o.Test, Everyone: o.People.Everyone, New: o.People.Recent, Before: o.People.Before, OnCodes: o.People.OnCodes, Failing: o.People.Failing,
 			Closed: o.People.Suspended, Jobs: o.Health.Jobs, Failed: o.Health.Failed, Waiting: o.Health.Waiting, Notices: o.Health.Notices, Worker: working,
-			Sold: o.Sold, ForSale: o.ForSale,
+			Sold: o.Sold, ForSale: o.ForSale, Unread: o.Unread,
 			Monthly: each(o.Monthly, func(m *dbgen.MoneyNowRow) Income { return Income{m.Provider, m.Plan, m.Customers, m.Monthly} }),
 			In:      each(o.In, func(t *dbgen.MoneyInRow) Takings { return Takings{t.Currency, t.Recent, t.Amount, t.Refunded} }),
 			Usage: each(o.Usage, func(u *dbgen.AllUsageRow) Everyday {
@@ -369,6 +370,7 @@ func registerStaff(api huma.API, checks Checks, rules *core.Core, secrets Secret
 
 	registerCodes(staff, rules)
 	registerDossier(staff, rules)
+	registerInbox(staff, rules)
 }
 
 // registerDossier shows one customer, and does things to them.
@@ -508,6 +510,21 @@ func registerDossier(staff huma.API, rules *core.Core) {
 		id, err := parseID("ws", in.ID)
 		if err == nil {
 			err = rules.MarkTester(ctx, staffOf(ctx), id, in.Body.On)
+		}
+		return finish(ctx, err)
+	})
+
+	huma.Register(staff, huma.Operation{
+		OperationID: "staff-erase", Method: http.MethodPost, Path: "/customers/{id}/erase", DefaultStatus: http.StatusNoContent,
+	}, func(ctx context.Context, in *struct {
+		IDInput
+		Body struct {
+			Reason string `json:"reason" minLength:"3" maxLength:"300"`
+		}
+	}) (*nothing, error) {
+		id, err := parseID("ws", in.ID)
+		if err == nil {
+			err = rules.Erase(ctx, staffOf(ctx), id, in.Body.Reason)
 		}
 		return finish(ctx, err)
 	})

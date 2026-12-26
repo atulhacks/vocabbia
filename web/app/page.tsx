@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { person } from "@/lib/server";
 import { HeroStage } from "@/ui/hero";
+import { SiteLinks } from "@/ui/site/links";
 
 export default async function Home() {
   const who = await person().catch(() => null); // The front door stays open if the API is resting.
@@ -22,6 +23,7 @@ export default async function Home() {
           Open the studio
         </Link>
       </div>
+      <SiteLinks />
     </main>
   );
 }

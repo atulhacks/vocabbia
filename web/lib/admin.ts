@@ -99,6 +99,7 @@ export interface Overview {
   worker: boolean;
   credits_sold: number;
   credits_for_sale: number;
+  unread: number;
   usage: Everyday[];
 }
 export interface Code {
@@ -113,6 +114,23 @@ export interface Code {
   expires_at?: string;
   revoked_at?: string;
   created_at: string;
+}
+export interface Mail {
+  id: string;
+  topic: "misuse" | "payment" | "privacy" | "help";
+  name: string;
+  email: string;
+  details: string;
+  link?: string;
+  status: "open" | "actioned" | "dismissed";
+  note?: string;
+  customer_id?: string;
+  customer?: string;
+  voice?: string;
+  owner_id?: string;
+  owner?: string;
+  at: string;
+  closed_at?: string;
 }
 export interface Teammate {
   id: string;
@@ -205,6 +223,14 @@ export function said({ action, details: d, customer }: Note): string {
         : `Made ${who} ${d.role === "admin" ? "an admin" : "a support member"}`;
     case "code.made":
       return `Made a ${planName(String(d.plan))} code for ${d.days} days${d.note ? `, for ${d.note}` : ""}`;
+    case "customer.erased":
+      return "Deleted an account and everything in it";
+    case "message.actioned":
+      return "Settled a message";
+    case "message.dismissed":
+      return "Closed a message without acting";
+    case "message.open":
+      return "Opened a message again";
     case "code.revoked":
       return "Revoked an access code";
   }

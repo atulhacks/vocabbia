@@ -258,7 +258,11 @@ func (g *guest) command(name, rest string) {
 	case "paysupport", "support":
 		g.payHelp()
 	case "terms":
-		g.show(g.w.Terms, row(g.w.home()))
+		rows := [][]button{row(g.w.home())}
+		if site := g.settings.Website; site != "" {
+			rows = [][]button{row(button{Text: g.w.AllTerms, URL: site + "/terms"}, button{Text: g.w.Report, URL: site + "/report"}), rows[0]}
+		}
+		g.show(g.w.Terms, rows...)
 	case "help":
 		g.help()
 	default:

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/google/uuid"
@@ -13,15 +14,38 @@ import (
 	"github.com/atulhacks/vocabbia/backend/internal/telegram"
 )
 
+// told is what the pretend Telegram was asked to say.
+type told struct {
+	sync.Mutex
+	texts []string
+}
+
+func (t *told) all() string {
+	t.Lock()
+	defer t.Unlock()
+	all := strings.Join(t.texts, "\n---\n")
+	t.texts = nil
+	return all
+}
+
 // fakeStars is a Telegram that agrees to everything about the right person, 77.
-func fakeStars(t *testing.T) *telegram.Client {
+func fakeStars(t *testing.T, heard *told) *telegram.Client {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			User   int64  `json:"user_id"`
 			Charge string `json:"telegram_payment_charge_id"`
+			Chat   int64  `json:"chat_id"`
+			Text   string `json:"text"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
+		if in.Chat == 77 && strings.HasSuffix(r.URL.Path, "/sendMessage") {
+			heard.Lock()
+			heard.texts = append(heard.texts, in.Text)
+			heard.Unlock()
+			_, _ = w.Write([]byte(`{"ok":true,"result":{}}`))
+			return
+		}
 		if in.User != 77 || in.Charge == "" || !strings.HasPrefix(r.URL.Path, "/bottoken/") {
 			w.WriteHeader(http.StatusBadRequest)
 			_, _ = w.Write([]byte(`{"ok":false,"description":"Bad Request: CHARGE_NOT_FOUND"}`))

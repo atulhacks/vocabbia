@@ -476,3 +476,17 @@ func tillError(err error) error {
 	}
 	return err
 }
+
+// Prices is the public price list, and what each plan costs in Telegram Stars.
+func (c *Core) Prices(ctx context.Context) ([]dbgen.ListPlansRow, map[string]int64, error) {
+	plans, err := c.queries.ListPlans(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	rows, err := c.queries.ListStarPlans(ctx)
+	stars := map[string]int64{}
+	for _, row := range rows {
+		stars[row.ID] = row.Stars
+	}
+	return plans, stars, err
+}

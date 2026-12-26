@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type ReactNode, useRef, useState } from "react";
 import {
   act,
@@ -21,7 +22,7 @@ import { useOffice } from "./frame";
 import { Ask, Grid, paidWith, State, Tag, TestMoney, Waiting } from "./parts";
 import { PaymentTable } from "./payments";
 
-type Doing = "credits" | "plan" | "end" | "suspend" | "restore" | "tester" | "role";
+type Doing = "erase" | "credits" | "plan" | "end" | "suspend" | "restore" | "tester" | "role";
 
 export function One({ id }: { id: string }) {
   const { data: d, error } = useLook<Dossier>(`/customers/${encodeURIComponent(id)}`);
@@ -141,6 +142,7 @@ function Actions({ of: d, choose }: { of: Dossier; choose(what: Doing): void }) 
         {(d.email || d.role !== "customer") && item("role", "Change team role")}
         {d.plan && !(d.cancelled && d.provider !== "access_code") && item("end", "End plan", true)}
         {!d.suspended && d.id !== own && item("suspend", "Suspend", true)}
+        {d.role === "customer" && item("erase", "Delete account", true)}
       </div>
     </>
   );
@@ -462,6 +464,8 @@ function Do({ what, to, close }: { what: Doing; to: Customer; close(): void }) {
           close={close}
         />
       );
+    case "erase":
+      return <Erase to={to} close={close} />;
     case "restore":
       return (
         <Ask
@@ -525,4 +529,35 @@ function Do({ what, to, close }: { what: Doing; to: Customer; close(): void }) {
         </Ask>
       );
   }
+}
+
+/** Nothing brings an account back, so its name has to be typed first. */
+function Erase({ to, close }: { to: Customer; close(): void }) {
+  const [typed, setTyped] = useState("");
+  const router = useRouter();
+  return (
+    <Ask
+      title={`Delete ${to.name}’s account?`}
+      lead="Their voices, scripts, recordings and sign-in are deleted for good, and a paid plan stops. Payments stay in our accounts, without a name. Refund first if you owe them money."
+      button="Delete account"
+      danger
+      ready={typed.trim() === to.name.trim()}
+      run={async (reason) => {
+        await act("POST", `/customers/${to.id}/erase`, { reason });
+        router.replace("/admin/customers");
+      }}
+      done={`${to.name}’s account is deleted.`}
+      close={close}
+    >
+      <label className="knob">
+        <span className="label">Type “{to.name}” to confirm</span>
+        <input
+          className="field"
+          value={typed}
+          autoComplete="off"
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      </label>
+    </Ask>
+  );
 }

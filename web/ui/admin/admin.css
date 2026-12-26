@@ -363,6 +363,15 @@
   .story b {
     font-weight: 600;
   }
+  .letters {
+    display: grid;
+    gap: 14px;
+  }
+  .letter {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 70ch;
+  }
   .notice {
     font-size: 14px;
     padding: 10px 14px;

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { person, waysIn } from "@/lib/server";
 import { BiaStage } from "@/ui/bia";
@@ -68,6 +69,17 @@ export default async function SignIn({ searchParams }: PageProps<"/sign-in">) {
         <p className="hint">
           We only use your name, photo and account to keep your voices yours. We never see your
           password or your chats.
+        </p>
+        <p className="hint">
+          By signing in you say that you are 18 or older, and you agree to our{" "}
+          <Link href="/terms" className="underline">
+            terms
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="underline">
+            privacy rules
+          </Link>
+          .
         </p>
       </div>
     </main>

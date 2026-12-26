@@ -203,6 +203,20 @@ func registerAdmin(api huma.API, rules *core.Core, secrets Secrets) {
 	})
 
 	huma.Register(admin, huma.Operation{
+		OperationID: "erase-workspace", Method: http.MethodDelete, Path: "/workspaces/{id}",
+		Summary: "Delete an account and everything in it",
+	}, func(ctx context.Context, in *IDInput) (*struct{}, error) {
+		id, err := parseID("ws", in.ID)
+		if err == nil {
+			err = rules.Erase(ctx, core.Boss, id, "Deleted with the admin key")
+		}
+		if err != nil {
+			return nil, explain(ctx, err)
+		}
+		return nil, nil
+	})
+
+	huma.Register(admin, huma.Operation{
 		OperationID: "set-role", Method: http.MethodPut, Path: "/workspaces/{id}/role", DefaultStatus: http.StatusNoContent,
 		Summary: "Let someone into the admin panel",
 	}, func(ctx context.Context, in *roleInput) (*struct{}, error) {

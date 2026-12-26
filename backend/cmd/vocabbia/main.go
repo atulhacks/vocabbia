@@ -125,10 +125,29 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	defer pool.Close()
+	alive := func(ctx context.Context) (bool, error) { return worker.Alive(ctx, pool) }
+	go watch(ctx, log, func(ctx context.Context) error { return rules.Watch(ctx, alive) })
 	return web.Serve(ctx, log, settings.Port, api.New(log, api.Checks{
 		Database: pool.Ping,
-		Worker:   func(ctx context.Context) (bool, error) { return worker.Alive(ctx, pool) },
+		Worker:   alive,
 	}, rules, api.Secrets{Internal: settings.InternalKey, Admin: settings.AdminKey, SignIn: settings.SignIn, Anyone: settings.Anyone, Address: settings.Address}))
+}
+
+// watch looks for trouble every minute until ctx ends. The API does it, because it can also see that
+// the worker has stopped.
+func watch(ctx context.Context, log *slog.Logger, look func(context.Context) error) {
+	for tick := time.Tick(time.Minute); ; {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick:
+		}
+		ctx, cancel := context.WithTimeout(ctx, 50*time.Second)
+		if err := look(ctx); err != nil && ctx.Err() == nil {
+			log.Error("could not look for trouble", "problem", err.Error())
+		}
+		cancel()
+	}
 }
 
 func runWorker(ctx context.Context, log *slog.Logger) error {
@@ -156,6 +175,7 @@ func runBot(ctx context.Context, log *slog.Logger) error {
 		Key     string `env:"INTERNAL_KEY"`
 		Address string `env:"RENDER_EXTERNAL_URL"` // Without it, Telegram is not told where to find us.
 		Support string `env:"SUPPORT_TELEGRAM"`
+		Website string `env:"SITE_URL"`
 		Server  string `env:"TELEGRAM_URL"` // Only tests change this.
 	}]()
 	if err != nil {
@@ -169,7 +189,7 @@ func runBot(ctx context.Context, log *slog.Logger) error {
 	}
 	b, err := bot.New(log, bot.Settings{
 		Token: settings.Token, API: settings.API, Key: settings.Key, Address: settings.Address,
-		Support: strings.TrimPrefix(settings.Support, "@"), Server: settings.Server,
+		Website: strings.TrimSuffix(settings.Website, "/"), Support: strings.TrimPrefix(settings.Support, "@"), Server: settings.Server,
 	})
 	if err != nil {
 		return err

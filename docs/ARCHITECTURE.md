@@ -173,3 +173,15 @@ At `/admin` on the website, for people on the team. It is the only place that lo
 - **Private words stay private.** The panel shows what kind of work someone did and what it cost, never what they wrote, said or recorded.
 - **Refunds** go through Razorpay with an idempotency key, or through Telegram for Stars. Our records then follow what Razorpay says, as they do for refunds made in its own dashboard. A full refund closes the plan it paid for.
 - **Cartesia's own count** needs `CARTESIA_ADMIN_KEY`. Without it that page explains how to add one.
+
+## Alerts and messages
+
+- **The API looks for trouble every minute** (`internal/core/alerts.go`): a stopped worker, failing requests, late scripts, unhandled payment notices, few Cartesia credits, and plans that are nearly sold out. It is the API and not the worker, so a stopped worker is noticed too.
+- Every admin who has used the bot hears about it in Telegram once it has lasted two minutes, again after 12 hours, and when it is over. The `alerts` table and a lock keep several copies of the API from saying it twice.
+- **Messages from the contact and report pages** go to `messages`, reach the admins the same way, and are settled in the panel's Inbox. One address can send five an hour.
+- **Deleting an account** (`Core.Erase`) stops the plan, deletes the voices at Cartesia, wipes scripts, recordings, names and sign-ins, and keeps payments without a name.
+- Who runs Vocabbia comes from `BUSINESS_NAME`, `BUSINESS_ADDRESS`, `SUPPORT_EMAIL`, `SUPPORT_PHONE`, `SUPPORT_TELEGRAM` and `GRIEVANCE_OFFICER` on the website, because this repository is public.
+
+## Fifty people at once
+
+`internal/api/crowd_test.go` sends 150 clips from 50 people at the same moment through a provider that takes five at a time. Nobody may be charged twice, nobody may be left out, and the slowest may not wait more than three times as long as the middle one.

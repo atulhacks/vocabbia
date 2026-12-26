@@ -1,5 +1,5 @@
-// Package telegram does the two things with Telegram Stars that the admin panel needs. The bot does
-// everything else.
+// Package telegram does the few things that the API needs from Telegram itself: returning Stars from
+// the admin panel, and telling the team when something is wrong. The bot does everything else.
 package telegram
 
 import (
@@ -51,6 +51,11 @@ func (c *Client) StopRenewal(ctx context.Context, person int64, charge string) e
 		return nil
 	}
 	return err
+}
+
+// Say writes to someone who has used the bot. The text may have Telegram's own HTML in it.
+func (c *Client) Say(ctx context.Context, chat int64, text string) error {
+	return c.ask(ctx, "sendMessage", map[string]any{"chat_id": chat, "text": text, "parse_mode": "HTML"})
 }
 
 func (c *Client) ask(ctx context.Context, method string, send map[string]any) error {

@@ -193,7 +193,10 @@ projects:
                   type: web
                   name: vocabbia-api
                   envVarKey: INTERNAL_KEY
-              # SUPPORT_TELEGRAM, the Telegram name of whoever helps customers, is added before sales begin.
+              - key: SITE_URL
+                value: https://vocabbia-web-os33.onrender.com # Changes once there is a domain.
+              - key: SUPPORT_TELEGRAM
+                sync: false # The Telegram name of whoever helps customers.
 
           - type: web
             name: vocabbia-web
@@ -215,6 +218,19 @@ projects:
                   name: vocabbia-api
                   envVarKey: INTERNAL_KEY
               # Once there is a domain, SITE_URL is added here: https://<your domain>
+              # Who runs Vocabbia, for the contact page and the terms. Typed in by hand, because this file is public.
+              - key: BUSINESS_NAME
+                sync: false # The name on the Razorpay account.
+              - key: BUSINESS_ADDRESS
+                sync: false
+              - key: SUPPORT_EMAIL
+                sync: false
+              - key: SUPPORT_PHONE
+                sync: false
+              - key: SUPPORT_TELEGRAM
+                sync: false
+              - key: GRIEVANCE_OFFICER
+                sync: false # Who answers complaints. Without it, the business name is shown.
             scaling:
               minInstances: 2
               maxInstances: 4

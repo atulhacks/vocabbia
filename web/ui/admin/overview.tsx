@@ -94,6 +94,12 @@ function Attention({ of: o }: { of: Totals }) {
       "When they run out, nobody can make speech. Upgrade the plan or turn on overage.",
       "/admin/cartesia",
     ]);
+  if (o.unread)
+    todo.push([
+      `${o.unread === 1 ? "One message is" : `${number(o.unread)} messages are`} waiting`,
+      "We promise an answer within 48 hours, and misuse comes first.",
+      "/admin/inbox",
+    ]);
   if (o.failing)
     todo.push([
       `${o.failing === 1 ? "One payment is" : `${number(o.failing)} payments are`} failing`,

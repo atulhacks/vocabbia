@@ -60,19 +60,21 @@ type Overview struct {
 	Sold    int64 // credits that all plans promise each month
 	ForSale int64
 	Usage   []dbgen.AllUsageRow
+	Unread  int64 // messages nobody has answered
 }
 
 // Overview adds everything up.
 func (c *Core) Overview(ctx context.Context, days int32) (*Overview, error) {
 	live := c.till.Live()
 	o := &Overview{Test: !live, ForSale: c.forSale}
-	var problems [6]error
+	var problems [7]error
 	o.Monthly, problems[0] = c.queries.MoneyNow(ctx, live)
 	o.In, problems[1] = c.queries.MoneyIn(ctx, live)
 	o.People, problems[2] = c.queries.PeopleNow(ctx)
 	o.Health, problems[3] = c.queries.HealthNow(ctx)
 	o.Sold, problems[4] = c.queries.CreditsSold(ctx, uuid.Nil)
 	o.Usage, problems[5] = c.queries.AllUsage(ctx, days)
+	o.Unread, problems[6] = c.queries.CountOpenMessages(ctx)
 	return o, errors.Join(problems[:]...)
 }
 

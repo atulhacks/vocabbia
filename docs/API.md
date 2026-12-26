@@ -56,7 +56,9 @@ Batch transcription costs us 30 Cartesia credits a minute, so our 60 leave a mar
 - `/internal/workspaces`: create a workspace. Under `/{id}`: `/redeem` an access code, and create, list and revoke `/keys`. 
 - `/admin/access-codes`: create, list and revoke. This is how you give someone access without a payment. A code can last up to 366 days, and brings new credits every 30.
 - `PUT /admin/workspaces/{id}/role`: let someone into the admin panel (`admin` or `support`), or take them off the team (`customer`). They must have signed in on the website once.
-- `/internal/staff/…`: what the admin panel uses. `overview`, `provider`, `customers`, `payments`, `access-codes`, `activity`, `team`. Support may only read. Every change is written to the audit log in the same step, with who did it and why.
+- `DELETE /admin/workspaces/{id}`: delete an account and everything in it.
+- `POST /internal/messages`, `GET /internal/prices`: the website's contact forms and price list, which need no account.
+- `/internal/staff/…`: what the admin panel uses. `overview`, `messages`, `provider`, `customers`, `payments`, `access-codes`, `activity`, `team`. Support may only read. Every change is written to the audit log in the same step, with who did it and why.
 - `/internal/workspaces/{id}/billing`, `/checkout`: plans, payments and cancelling, for the website.
 - `/internal/telegram`, `/internal/library`, `/internal/stars` and `/internal/workspaces/{id}/stars`: who is talking to the bot, public voices, and Telegram Stars.
 - `/internal/workspaces/{id}/webhooks`: a customer's webhooks, their latest messages, and a test. Only the studio can change them, so a leaked key cannot send events elsewhere.

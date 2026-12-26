@@ -19,7 +19,13 @@ import { Icon, type IconName } from "../icons";
 import { type Account, Photo, SignOut, Themes } from "../studio";
 
 const MENU: [string, { path: string; name: string; icon: IconName }[]][] = [
-  ["", [{ path: "/admin", name: "Overview", icon: "home" }]],
+  [
+    "",
+    [
+      { path: "/admin", name: "Overview", icon: "home" },
+      { path: "/admin/inbox", name: "Inbox", icon: "inbox" },
+    ],
+  ],
   [
     "Customers",
     [
@@ -38,6 +44,7 @@ const MENU: [string, { path: string; name: string; icon: IconName }[]][] = [
   ],
 ];
 const SCREENS = MENU.flatMap(([, screens]) => screens);
+const TABS = SCREENS.filter((s) => ["Overview", "Inbox", "Customers"].includes(s.name));
 
 interface Office {
   boss: boolean; // An admin. Support can look, and change nothing.
@@ -120,7 +127,7 @@ function Menu({ me, find }: { me: Account; find: () => void }) {
         ))}
       </nav>
       <nav className="tabs" aria-label="Main screens">
-        {SCREENS.slice(0, 3).map(link)}
+        {TABS.map(link)}
         <button type="button" onClick={find}>
           <Icon name="search" />
           Search
@@ -141,7 +148,7 @@ function Menu({ me, find }: { me: Account; find: () => void }) {
         </button>
       </div>
       <div ref={more} id="more" popover="auto" className="pages">
-        <div className="only-phone">{SCREENS.slice(3).map(link)}</div>
+        <div className="only-phone">{SCREENS.filter((s) => !TABS.includes(s)).map(link)}</div>
         {link({ path: "/speak", name: "Back to the studio", icon: "back" })}
         <Themes theme={me.theme} />
         <SignOut />

@@ -1,0 +1,104 @@
+/* The pages anyone can read: about, prices, contact and the rules. They borrow the documentation's text. */
+@layer components {
+  .app.site {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100svh;
+    font-size: 16px;
+  }
+  .site .docs-page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 48px 24px 72px;
+    flex: 1;
+  }
+  .site .docs-page h1 {
+    font-size: clamp(30px, 4vw, 40px);
+  }
+  .site-links {
+    padding: 20px 0 28px;
+    font-size: 14px;
+  }
+  .app .site-links,
+  .site > .site-links {
+    border-top: 1px solid var(--color-line);
+    padding-inline: 24px;
+  }
+  .site-links nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 20px;
+  }
+  .site-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+  }
+  .site-links a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .site .form {
+    display: grid;
+    gap: 18px;
+    max-width: 560px;
+    padding-top: 8px;
+  }
+  .site textarea.field {
+    padding-block: 10px;
+    min-height: 150px;
+    resize: vertical;
+    line-height: 1.5;
+  }
+  .site .facts {
+    border: 0;
+    padding: 0;
+    font-size: 16px;
+    grid-template-columns: 170px minmax(0, 1fr);
+  }
+  .price-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border: 1px solid var(--color-line);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .price-list > section {
+    padding: 22px 20px;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    box-shadow: -1px -1px 0 var(--color-line);
+  }
+  .docs-page .price-list h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+  .price-list b {
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+  }
+  .price-list ul {
+    list-style: none;
+    padding: 0;
+    font-size: 15px;
+  }
+  @media (max-width: 899px) {
+    .price-list {
+      grid-template-columns: 1fr;
+    }
+    .site .docs-page {
+      padding: 28px 16px 56px;
+    }
+    .site .facts {
+      grid-template-columns: 120px minmax(0, 1fr);
+    }
+    .site-links a {
+      min-height: 44px;
+    }
+  }
+}

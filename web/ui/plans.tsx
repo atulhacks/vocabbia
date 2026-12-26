@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { type FormEvent, useState } from "react";
 import { ask, Problem, say } from "@/lib/api";
 import { number } from "@/lib/languages";
@@ -103,8 +104,11 @@ export function Plans({
       {plan && (
         <p className="hint">
           {rupees(plan.price)} today, then every month until you cancel. Cancel whenever you like
-          and keep the rest of the month you paid for.
-          {current && " Your new plan starts today, and the credits you have left come with you."}
+          and keep the rest of the month you paid for.{" "}
+          <Link href="/refunds" className="underline">
+            Refund rules
+          </Link>
+          .{current && " Your new plan starts today, and the credits you have left come with you."}
         </p>
       )}
       {plan && billing.test && (

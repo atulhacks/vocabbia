@@ -4,6 +4,7 @@
 @import "../ui/app.css";
 @import "../ui/admin/admin.css";
 @import "../ui/docs/docs.css";
+@import "../ui/site/site.css";
 
 @theme inline {
   --font-sans: var(--font-anek), system-ui, sans-serif;

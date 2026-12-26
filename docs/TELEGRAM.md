@@ -81,4 +81,4 @@ Under everything it says: again, other voice, speed, feeling, style and file. Ch
 ## Before sales open
 
 - `SUPPORT_TELEGRAM`: the name `/paysupport` gives people.
-- The terms in `/terms`, checked by a lawyer.
+- The full terms on the website, which `/terms` links to, checked by a lawyer.
