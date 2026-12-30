@@ -1,5 +1,6 @@
 "use client";
 import { useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { act, type Code, PLANS, planName, useLook, when } from "@/lib/admin";
 import { type Page, say } from "@/lib/api";
@@ -16,17 +17,14 @@ const open = (c: Code) =>
 export function Codes() {
   const { boss } = useOffice();
   const { data, error } = useLook<Page<Code>>("/access-codes");
-  const [making, setMaking] = useState(false);
+  const router = useRouter();
+  const asked = useSearchParams().get("make") === "1"; // The menu opens this window too.
+  const making = boss && asked;
   const [ending, setEnding] = useState<Code>();
-  const make = boss && (
-    <button type="button" className="btn main" onClick={() => setMaking(true)}>
-      Make a code
-    </button>
-  );
   return (
-    <View title="Access codes" actions={make}>
+    <View title="Access codes">
       <div className="work">
-        <div className="col wide">
+        <div className="col">
           <p className="lead">
             A code opens a plan without a payment. Each one works once, for one person.
           </p>
@@ -101,7 +99,7 @@ export function Codes() {
             ))}
         </div>
       </div>
-      {making && <Make close={() => setMaking(false)} />}
+      {making && <Make close={() => router.replace("/admin/codes", { scroll: false })} />}
       {ending && (
         <Ask
           title="Revoke this code?"

@@ -24,7 +24,7 @@ export function Customers() {
   return (
     <View title="Customers">
       <div className="work">
-        <div className="col wide">
+        <div className="col">
           <div className="sift">
             <SearchBox
               value={now.search}

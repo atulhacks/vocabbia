@@ -15,9 +15,10 @@ import {
 import { get, type Job, makeClient, Problem, say, useJobs, useMe, useVoices } from "@/lib/api";
 import { number, spokenWords } from "@/lib/languages";
 import { stop, useSound } from "@/lib/sound";
-import { FindButton, Finder, type Group, screensFor, useFindKey } from "./finder";
+import { Finder, type Group, screensFor, useFindKey } from "./finder";
 import { Icon, type IconName } from "./icons";
-import { setTheme } from "./theme";
+import { Item, Logo, onWear, TopBar, useMenu, wear } from "./shell";
+import type { Theme } from "./theme";
 
 /** What someone was doing. Kept in this browser, so nothing typed is lost. */
 interface Work {
@@ -78,6 +79,7 @@ export interface Account {
   detail: string;
   photo?: string;
   theme: string;
+  narrow: boolean; // The menu shows only its icons.
   staff?: "support" | "admin";
 }
 
@@ -97,6 +99,7 @@ export function Studio({ account, children }: { account: Account; children: Reac
   const [ready, setReady] = useState(false);
   const [finding, setFinding] = useState(false);
   useFindKey(setFinding);
+  const menu = useMenu(account.narrow);
   const [notice, setNotice] = useState<{ message: string; undo?: () => void }>();
   const bubble = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -127,8 +130,9 @@ export function Studio({ account, children }: { account: Account; children: Reac
   return (
     <QueryClientProvider client={client}>
       <DeskContext value={desk}>
-        <div className="app">
-          <Menu account={account} find={() => setFinding(true)} />
+        <div className="app" data-menu={menu.narrow ? "narrow" : undefined}>
+          <Menu account={account} narrow={menu.narrow} />
+          <TopBar home="/speak" menu={menu} find={() => setFinding(true)} />
           <main id="main" className="min-w-0">
             {children}
           </main>
@@ -233,7 +237,9 @@ function Everything({ staff, close }: { staff: boolean; close: () => void }) {
   );
 }
 
-function Menu({ account, find }: { account: Account; find: () => void }) {
+function Menu({ account, narrow }: { account: Account; narrow: boolean }) {
+  const { draft, change, toast } = useDesk();
+  const router = useRouter();
   const path = usePathname();
   const pages = useRef<HTMLDivElement>(null);
   const { data: me } = useMe();
@@ -246,17 +252,29 @@ function Menu({ account, find }: { account: Account; find: () => void }) {
     return stop; // Leaving a screen stops its sound.
   }, [path]);
   const link = (s: Screen, name = s.name) => (
-    <Link key={s.path} href={s.path} aria-current={path === s.path ? "page" : undefined}>
-      <Icon name={s.icon} />
-      {name}
-    </Link>
+    <Item
+      key={s.path}
+      to={s.path}
+      name={name}
+      icon={s.icon}
+      here={path === s.path}
+      narrow={narrow}
+    />
   );
+  const fresh = () => {
+    if (draft.trim()) {
+      change({ draft: "" });
+      toast("Started a new script.", () => change({ draft }));
+    }
+    router.push("/speak");
+  };
   return (
-    <aside className="menu">
-      <Link href="/speak" className="logo font-logo leading-none">
-        Vocabbia
-      </Link>
-      <FindButton open={find} />
+    <aside className="menu" id="menu">
+      <Logo to="/speak" narrow={narrow} />
+      <button type="button" className="btn main make" title="New script" onClick={fresh}>
+        <Icon name="plus" />
+        <span className="name">New script</span>
+      </button>
       <nav aria-label="Studio">
         {MENU.map(([title, screens]) => (
           <div key={title} className="contents">
@@ -293,22 +311,10 @@ function Menu({ account, find }: { account: Account; find: () => void }) {
             <span className="clip font-semibold">{account.name}</span>
             <small>{me?.plan ? `${me.plan.name} plan` : account.detail}</small>
           </span>
-          <Icon name="open" />
+          <Icon name="updown" />
         </button>
       </div>
       <div ref={pages} id="pages" popover="auto" className="pages">
-        <div className="only-phone">
-          <button
-            type="button"
-            onClick={() => {
-              pages.current?.hidePopover();
-              find();
-            }}
-          >
-            <Icon name="search" />
-            Search
-          </button>
-        </div>
         <div className="only-phone">{SCREENS.filter((s) => !s.short).map((s) => link(s))}</div>
         {link({ path: "/settings", name: "Settings", icon: "gear" })}
         {account.staff && link({ path: "/admin", name: "Admin panel", icon: "team" })}
@@ -330,19 +336,13 @@ export const Photo = ({ account }: { account: Account }) =>
   );
 
 export function Themes({ theme }: { theme: string }) {
-  const [now, setNow] = useState(theme);
-  const choose = (next: "system" | "light" | "dark") => {
-    setNow(next);
-    const root = document.documentElement;
-    if (next === "system") delete root.dataset.theme;
-    else root.dataset.theme = next;
-    void setTheme(next);
-  };
+  const [now, setNow] = useState<Theme | string>(theme);
+  useEffect(() => onWear(setNow), []);
   return (
     // biome-ignore lint/a11y/useSemanticElements: these are buttons, not form fields.
     <div className="themes" role="group" aria-label="Appearance">
       {(["system", "light", "dark"] as const).map((t) => (
-        <button key={t} type="button" aria-pressed={now === t} onClick={() => choose(t)}>
+        <button key={t} type="button" aria-pressed={now === t} onClick={() => wear(t)}>
           {t === "system" ? "System" : t === "light" ? "Light" : "Dark"}
         </button>
       ))}

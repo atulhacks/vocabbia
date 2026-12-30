@@ -12,10 +12,11 @@ import {
   useRef,
   useState,
 } from "react";
-import { type Customer, useList } from "@/lib/admin";
+import { type Customer, type Overview, useList, useLook } from "@/lib/admin";
 import { makeClient } from "@/lib/api";
-import { FindButton, Finder, screensFor, useFindKey } from "../finder";
+import { Finder, screensFor, useFindKey } from "../finder";
 import { Icon, type IconName } from "../icons";
+import { Item, Logo, TopBar, useMenu } from "../shell";
 import { type Account, Photo, SignOut, Themes } from "../studio";
 
 const MENU: [string, { path: string; name: string; icon: IconName }[]][] = [
@@ -44,7 +45,7 @@ const MENU: [string, { path: string; name: string; icon: IconName }[]][] = [
   ],
 ];
 const SCREENS = MENU.flatMap(([, screens]) => screens);
-const TABS = SCREENS.filter((s) => ["Overview", "Inbox", "Customers"].includes(s.name));
+const TABS = SCREENS.filter((s) => ["Overview", "Inbox", "Customers", "Payments"].includes(s.name));
 
 interface Office {
   boss: boolean; // An admin. Support can look, and change nothing.
@@ -71,6 +72,7 @@ export function Panel({ me, children }: { me: Account; children: ReactNode }) {
     timer.current = setTimeout(() => bubble.current?.hidePopover(), 4500);
   }, []);
   useFindKey(setFinding);
+  const menu = useMenu(me.narrow);
   const office = useMemo(
     () => ({ boss: me.staff === "admin", own: me.workspace, toast }),
     [me.staff, me.workspace, toast],
@@ -78,8 +80,13 @@ export function Panel({ me, children }: { me: Account; children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <OfficeContext value={office}>
-        <div className="app office">
-          <Menu me={me} find={() => setFinding(true)} />
+        <div className="app office" data-menu={menu.narrow ? "narrow" : undefined}>
+          <Menu me={me} narrow={menu.narrow} />
+          <TopBar home="/admin" menu={menu} find={() => setFinding(true)}>
+            <Link href="/speak" className="btn ghost small only-desk">
+              Open the studio
+            </Link>
+          </TopBar>
           <main id="main" className="min-w-0">
             {children}
           </main>
@@ -93,31 +100,34 @@ export function Panel({ me, children }: { me: Account; children: ReactNode }) {
   );
 }
 
-function Menu({ me, find }: { me: Account; find: () => void }) {
+function Menu({ me, narrow }: { me: Account; narrow: boolean }) {
   const path = usePathname();
+  const unread = useLook<Overview>("/overview?days=30").data?.unread;
   const more = useRef<HTMLDivElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the screen changes.
   useEffect(() => {
     if (more.current?.matches(":popover-open")) more.current.hidePopover();
   }, [path]);
   const link = ({ path: to, name, icon }: (typeof SCREENS)[number]) => (
-    <Link
+    <Item
       key={to}
-      href={to}
-      aria-current={
-        path === to || (to !== "/admin" && path.startsWith(`${to}/`)) ? "page" : undefined
-      }
-    >
-      <Icon name={icon} />
-      {name}
-    </Link>
+      to={to}
+      name={name}
+      icon={icon}
+      here={path === to || (to !== "/admin" && path.startsWith(`${to}/`))}
+      narrow={narrow}
+      count={to === "/admin/inbox" ? unread : undefined}
+    />
   );
   return (
-    <aside className="menu">
-      <Link href="/admin" className="logo font-logo leading-none">
-        Vocabbia <span className="mark">Admin</span>
-      </Link>
-      <FindButton open={find} />
+    <aside className="menu" id="menu">
+      <Logo to="/admin" narrow={narrow} mark="Admin" />
+      {me.staff === "admin" && (
+        <Link href="/admin/codes?make=1" className="btn main make" title="Make a code">
+          <Icon name="plus" />
+          <span className="name">Make a code</span>
+        </Link>
+      )}
       <nav aria-label="Admin panel">
         {MENU.map(([title, screens]) => (
           <div key={title} className="contents">
@@ -128,10 +138,6 @@ function Menu({ me, find }: { me: Account; find: () => void }) {
       </nav>
       <nav className="tabs" aria-label="Main screens">
         {TABS.map(link)}
-        <button type="button" onClick={find}>
-          <Icon name="search" />
-          Search
-        </button>
         <button type="button" popoverTarget="more">
           <Icon name="more" />
           More
@@ -144,7 +150,7 @@ function Menu({ me, find }: { me: Account; find: () => void }) {
             <span className="clip font-semibold">{me.name}</span>
             <small>{me.staff === "admin" ? "Admin" : "Support, can only look"}</small>
           </span>
-          <Icon name="open" />
+          <Icon name="updown" />
         </button>
       </div>
       <div ref={more} id="more" popover="auto" className="pages">

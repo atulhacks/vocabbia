@@ -34,15 +34,12 @@ function Current({ email }: { email?: string }) {
     <View title="Plan">
       <div className="work">
         <div className="col thin">
-          <div>
-            <p className="lead">Current plan</p>
-            <h2 className="title">{plan.name}</h2>
-          </div>
           {data?.current?.failing && <Failing billing={data} email={email} update={update} />}
           <div className="sheet-box">
             <div className="set">
               <div>
-                <h3>Credits</h3>
+                <p className="lead">Your plan</p>
+                <h2 className="title">{plan.name}</h2>
                 <p className="lead">
                   {number(me.credits.available)} left. {number(plan.monthly_credits)} arrive each
                   month.
@@ -58,21 +55,23 @@ function Current({ email }: { email?: string }) {
             </span>
             {data?.current && <Next data={data} plan={plan} update={update} />}
           </div>
-          <table>
-            <caption className="sr-only">What your plan includes</caption>
-            <tbody>
-              {[
-                ["Characters in one script", number(plan.max_characters_per_job)],
-                ["Cloned voices", number(plan.max_voices)],
-                ["API access", plan.api ? "Included" : "Creator and Studio plans"],
-              ].map(([name, value]) => (
-                <tr key={name}>
-                  <th scope="row">{name}</th>
-                  <td className="num">{value}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-box">
+            <table>
+              <caption className="sr-only">What your plan includes</caption>
+              <tbody>
+                {[
+                  ["Characters in one script", number(plan.max_characters_per_job)],
+                  ["Cloned voices", number(plan.max_voices)],
+                  ["API access", plan.api ? "Included" : "Creator and Studio plans"],
+                ].map(([name, value]) => (
+                  <tr key={name}>
+                    <th scope="row">{name}</th>
+                    <td className="num">{value}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           <p className="hint">
             One credit is one character of speech, or one second of transcription.
           </p>
@@ -246,35 +245,37 @@ function Failing({
 const Payments = ({ of }: { of: Billing }) => (
   <section className="grid gap-3 pt-4">
     <h2>Payments</h2>
-    <table>
-      <thead className="sr-only">
-        <tr>
-          <th scope="col">Date</th>
-          <th scope="col">Amount</th>
-          <th scope="col">Receipt</th>
-        </tr>
-      </thead>
-      <tbody>
-        {of.payments.map((p) => (
-          <tr key={p.id}>
-            <th scope="row">
-              {day(p.paid_at)}
-              {p.test && <small> Test</small>}
-            </th>
-            <td className="num">
-              {rupees(p.amount)}
-              {p.refunded > 0 && <small> {rupees(p.refunded)} returned</small>}
-            </td>
-            <td className="num">
-              {p.receipt && (
-                <a href={p.receipt} target="_blank" rel="noreferrer">
-                  Receipt<span className="sr-only"> for {day(p.paid_at)}</span>
-                </a>
-              )}
-            </td>
+    <div className="table-box">
+      <table>
+        <thead className="sr-only">
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Amount</th>
+            <th scope="col">Receipt</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {of.payments.map((p) => (
+            <tr key={p.id}>
+              <th scope="row">
+                {day(p.paid_at)}
+                {p.test && <small> Test</small>}
+              </th>
+              <td className="num">
+                {rupees(p.amount)}
+                {p.refunded > 0 && <small> {rupees(p.refunded)} returned</small>}
+              </td>
+              <td className="num">
+                {p.receipt && (
+                  <a href={p.receipt} target="_blank" rel="noreferrer">
+                    Receipt<span className="sr-only"> for {day(p.paid_at)}</span>
+                  </a>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   </section>
 );

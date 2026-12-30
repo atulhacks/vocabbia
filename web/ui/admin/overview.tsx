@@ -14,11 +14,13 @@ import {
 } from "@/lib/admin";
 import { say } from "@/lib/api";
 import { number } from "@/lib/languages";
+import { Area, everyDay } from "../area";
 import { Icon } from "../icons";
+import { Metric } from "../metric";
 import { Trouble } from "../parts";
 import { View } from "../studio";
 import { CustomerTable } from "./customers";
-import { TestMoney, Waiting } from "./parts";
+import { Waiting } from "./parts";
 
 const LOW = 200_000; // Cartesia credits. About six Creator customers' month.
 
@@ -27,45 +29,29 @@ export function Overview() {
   const { data: o, error } = useLook<Totals>(`/overview?days=${days}`);
   const newest = useList<Customer>("/customers", { limit: "5" });
   return (
-    <View
-      title="Overview"
-      actions={
-        <select
-          className="field w-auto!"
-          aria-label="Period of the chart"
-          value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
-        >
-          <option value={7}>Last 7 days</option>
-          <option value={30}>Last 30 days</option>
-          <option value={90}>Last 90 days</option>
-        </select>
-      }
-    >
+    <View title="Overview">
       <div className="work">
-        <div className="col wide">
+        <div className="col">
           <Trouble>{error && say(error)}</Trouble>
           {o ? (
             <>
               <Attention of={o} />
+              <Numbers of={o} />
+              <Used usage={o.usage} days={days} change={setDays} />
               <div className="board">
-                <Revenue of={o} />
-                <Room sold={o.credits_sold} all={o.credits_for_sale} />
-              </div>
-              <Counts of={o} />
-              <div className="board">
-                <Used usage={o.usage} days={days} />
+                <Paying of={o} />
                 <Where usage={o.usage} days={days} />
+                <Room sold={o.credits_sold} all={o.credits_for_sale} />
               </div>
             </>
           ) : (
             !error && <Waiting />
           )}
           {!!newest.data?.pages[0]?.items.length && (
-            <section className="grid gap-2 pt-2">
+            <section className="grid gap-3">
               <div className="row justify-between">
                 <h2>Newest customers</h2>
-                <Link href="/admin/customers" className="btn plain small">
+                <Link href="/admin/customers" className="btn ghost small">
                   See all
                 </Link>
               </div>
@@ -142,54 +128,101 @@ function Attention({ of: o }: { of: Totals }) {
   );
 }
 
-function Revenue({ of: o }: { of: Totals }) {
-  const each = (test: (m: Totals["monthly"][number]) => boolean) =>
-    o.monthly.filter(test).reduce((sum, m) => sum + m.amount, 0);
-  const rupees = each((m) => m.provider === "razorpay");
-  const stars = each((m) => m.provider === "telegram_stars");
-  const took = (currency: string, recent: boolean) =>
-    o.takings.find((t) => t.currency === currency && t.recent === recent);
-  const now = took("INR", true)?.amount ?? 0;
-  const before = took("INR", false)?.amount ?? 0;
-  const back = took("INR", true)?.refunded ?? 0;
-  const most = Math.max(1, ...o.monthly.map((m) => m.customers));
+function Numbers({ of: o }: { of: Totals }) {
+  const each = (provider: string) =>
+    o.monthly.reduce((sum, m) => sum + (m.provider === provider ? m.amount : 0), 0);
+  const stars = each("telegram_stars");
+  const took = (recent: boolean) =>
+    o.takings.find((t) => t.currency === "INR" && t.recent === recent);
+  const now = took(true)?.amount ?? 0;
+  const back = took(true)?.refunded ?? 0;
   return (
-    <section className="sheet-box big" aria-label="Revenue each month">
-      <div className="row justify-between">
-        <h2>Revenue each month</h2>
-        {o.test && <TestMoney />}
+    <div className="metrics">
+      <Metric icon="coins" name="Revenue each month" value={money(each("razorpay"), "INR")}>
+        {stars > 0 ? `And ${money(stars, "XTR")} in Telegram` : "From plans that renew"}
+        {o.test && ", with test money"}
+      </Metric>
+      <Metric
+        icon="plan"
+        name="Came in, last 30 days"
+        value={money(now, "INR")}
+        move={{ now, before: took(false)?.amount ?? 0 }}
+        to="/admin/payments"
+      >
+        {back ? `${money(back, "INR")} went back in refunds` : "Nothing was refunded"}
+      </Metric>
+      <Metric
+        icon="people"
+        name="New customers, 30 days"
+        value={number(o.new)}
+        move={{ now: o.new, before: o.new_before }}
+        to="/admin/customers"
+      >
+        {number(o.everyone)} in all, {number(o.on_codes)} on a code
+      </Metric>
+      <Metric icon="speak" name="Requests in 24 hours" value={number(o.jobs_today)}>
+        {o.failed_today ? `${number(o.failed_today)} failed` : "None failed"},{" "}
+        {o.waiting ? `${number(o.waiting)} in line` : "nobody waits"}
+      </Metric>
+    </div>
+  );
+}
+
+function Used({
+  usage,
+  days,
+  change,
+}: {
+  usage: Everyday[];
+  days: number;
+  change(days: number): void;
+}) {
+  const list = everyDay(days, usage);
+  return (
+    <section className="sheet-box" aria-label="Credits used each day">
+      <div className="top">
+        <div>
+          <h2>Credits used each day</h2>
+          <p className="hint">
+            {number(list.reduce((n, d) => n + d.credits, 0))} credits in the last {days} days, all
+            customers together
+          </p>
+        </div>
+        <select
+          className="field w-auto!"
+          aria-label="Period"
+          value={days}
+          onChange={(e) => change(Number(e.target.value))}
+        >
+          <option value={7}>Last 7 days</option>
+          <option value={30}>Last 30 days</option>
+          <option value={90}>Last 90 days</option>
+        </select>
       </div>
-      <p className="huge">
-        {money(rupees, "INR")}
-        {stars > 0 && <small> and {money(stars, "XTR")}</small>}
-      </p>
-      <div className="figure">
-        <div>
-          <span>Came in, last 30 days</span>
-          <b>{money(now, "INR")}</b>
-        </div>
-        <div>
-          <span>The 30 days before</span>
-          <b>{money(before, "INR")}</b>
-        </div>
-        <div>
-          <span>Refunded</span>
-          <b>{money(back, "INR")}</b>
-        </div>
+      <Area days={list} unit={["request", "requests"]} />
+    </section>
+  );
+}
+
+function Paying({ of: o }: { of: Totals }) {
+  const all = o.monthly.reduce((n, m) => n + m.customers, 0);
+  return (
+    <section className="sheet-box" aria-label="Who pays for what">
+      <div className="top">
+        <h2>Paying customers</h2>
+        <b className="mid">{number(all)}</b>
       </div>
-      {o.monthly.length ? (
+      {all ? (
         <ul className="meters">
           {o.monthly
-            .toSorted((a, b) => b.amount - a.amount)
+            .toSorted((a, b) => b.customers - a.customers)
             .map((m) => (
               <li key={m.provider + m.plan}>
                 <span>
                   {planName(m.plan)} <small>{PAID[m.provider]}</small>
                 </span>
-                <i style={{ width: `${(m.customers / most) * 100}%` }} />
-                <span className="num">
-                  {number(m.customers)} {m.customers === 1 ? "customer" : "customers"}
-                </span>
+                <span className="num">{number(m.customers)}</span>
+                <i style={{ "--full": `${(m.customers / all) * 100}%` } as React.CSSProperties} />
               </li>
             ))}
         </ul>
@@ -200,154 +233,52 @@ function Revenue({ of: o }: { of: Totals }) {
   );
 }
 
-/** How much of what Cartesia gives us is promised, drawn as Bia: a stack of soft rings. */
-function Room({ sold, all }: { sold: number; all: number }) {
-  const rings = 11;
-  const full = all ? (sold / all) * rings : 0;
-  return (
-    <section className="sheet-box" aria-label="Room to sell">
-      <h2>Room to sell</h2>
-      <div className="stack" aria-hidden="true">
-        {Array.from({ length: rings }, (_, i) => {
-          const from = rings - 1 - i; // The top one is drawn first, and the lowest fills first.
-          const share = Math.max(0, Math.min(1, full - from)) * 100;
-          const wide = 58 + 42 * Math.sin(((from + 1.5) / (rings + 1)) * Math.PI);
-          return (
-            <i
-              key={from}
-              style={{ width: `${wide}%`, "--full": `${share}%` } as React.CSSProperties}
-            />
-          );
-        })}
-      </div>
-      <p>
-        <b className="mid">{number(Math.max(0, all - sold))}</b>
-        <span className="hint block">
-          credits a month still to sell. {number(sold)} of {number(all)} are promised. Selling
-          pauses by itself when it is full.
-        </span>
-      </p>
-    </section>
-  );
-}
-
-function Counts({ of: o }: { of: Totals }) {
-  const more = o.new - o.new_before;
-  const counts: [string, string, string, string][] = [
-    ["Customers", number(o.everyone), `${number(o.on_codes)} on a code`, "/admin/customers"],
-    [
-      "New in 30 days",
-      number(o.new),
-      more === 0
-        ? "Same as the 30 before"
-        : `${number(Math.abs(more))} ${more > 0 ? "more" : "fewer"} than the 30 before`,
-      "/admin/customers",
-    ],
-    [
-      "Requests in 24 hours",
-      number(o.jobs_today),
-      o.failed_today ? `${number(o.failed_today)} failed` : "None failed",
-      "",
-    ],
-    ["In line right now", number(o.waiting), o.waiting ? "Being made" : "Nobody waits", ""],
-  ];
-  return (
-    <div className="counts">
-      {counts.map(([name, value, about, to]) => {
-        const inside = (
-          <>
-            <span>{name}</span>
-            <b>{value}</b>
-            <small>{about}</small>
-          </>
-        );
-        return to ? (
-          <Link key={name} href={to}>
-            {inside}
-          </Link>
-        ) : (
-          <div key={name}>{inside}</div>
-        );
-      })}
-    </div>
-  );
-}
-
-const short = (day: string) =>
-  new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-
-function Used({ usage, days }: { usage: Everyday[]; days: number }) {
-  const [at, setAt] = useState<number>();
-  const list = Array.from({ length: days }, (_, i) => {
-    const day = new Date(Date.now() - (days - 1 - i) * 864e5).toISOString().slice(0, 10);
-    const on = usage.filter((u) => u.day === day);
-    return {
-      day,
-      credits: on.reduce((n, u) => n + u.credits, 0),
-      jobs: on.reduce((n, u) => n + u.jobs, 0),
-    };
-  });
-  const most = Math.max(...list.map((d) => d.credits));
-  const shown = at === undefined ? undefined : list[at];
-  return (
-    <section className="sheet-box" aria-label="Credits used each day">
-      <div className="row justify-between">
-        <h2>Credits used each day</h2>
-        <p className="chart-tip" role="status">
-          {shown
-            ? `${short(shown.day)}: ${number(shown.credits)} credits, ${number(shown.jobs)} requests`
-            : `${number(list.reduce((n, d) => n + d.credits, 0))} in ${days} days`}
-        </p>
-      </div>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: only clears what the bars show. */}
-      <div className="chart" onMouseLeave={() => setAt(undefined)}>
-        {list.map((d, i) => (
-          <button
-            key={d.day}
-            type="button"
-            tabIndex={d.jobs ? 0 : -1}
-            aria-label={`${short(d.day)}: ${number(d.credits)} credits`}
-            onMouseEnter={() => setAt(i)}
-            onFocus={() => setAt(i)}
-            onClick={() => setAt(i)}
-          >
-            {d.credits > 0 && <i style={{ height: `max(3px, ${(d.credits / most) * 100}%)` }} />}
-          </button>
-        ))}
-      </div>
-      <div className="chart-ends">
-        <span>{short(list[0]?.day ?? "")}</span>
-        <span>Highest day: {number(most)}</span>
-        <span>Today</span>
-      </div>
-    </section>
-  );
-}
-
 function Where({ usage, days }: { usage: Everyday[]; days: number }) {
   const all = usage.reduce((n, u) => n + u.credits, 0) || 1;
   return (
-    <section className="sheet-box content-start" aria-label="Where it was made">
-      <h2>Where it was made</h2>
-      <ul className="meters tall">
+    <section className="sheet-box" aria-label="Where it was made">
+      <div className="top">
+        <h2>Where it was made</h2>
+        <small>{days} days</small>
+      </div>
+      <ul className="meters">
         {Object.entries(PLACE).map(([source, name]) => {
           const credits = usage.reduce((n, u) => n + (u.source === source ? u.credits : 0), 0);
+          const share = (credits / all) * 100;
           return (
             <li key={source}>
               <span>{name}</span>
               <span className="num">
-                {number(credits)} <small>{Math.round((credits / all) * 100)}%</small>
+                {number(credits)} <small>{Math.round(share)}%</small>
               </span>
-              <i style={{ width: `${(credits / all) * 100}%` }} />
+              <i style={{ "--full": `${share}%` } as React.CSSProperties} />
             </li>
           );
         })}
       </ul>
-      <p className="hint">Credits in the last {days} days. Days are counted in UTC.</p>
+    </section>
+  );
+}
+
+/** How much of what Cartesia gives us is already promised to customers. */
+function Room({ sold, all }: { sold: number; all: number }) {
+  const share = all ? Math.min(1, sold / all) : 0;
+  return (
+    <section className="sheet-box" aria-label="Room to sell">
+      <div className="top">
+        <h2>Room to sell</h2>
+        <b className="mid">{number(Math.max(0, all - sold))}</b>
+      </div>
+      <i
+        className={share > 0.9 ? "ticks full" : "ticks"}
+        style={{ "--full": `${share * 100}%` } as React.CSSProperties}
+      />
+      <p className="hint">
+        {number(sold)} of {number(all)} credits a month are promised to customers.{" "}
+        {share < 1
+          ? "Selling pauses by itself when it is full."
+          : "Selling is paused until there is room."}
+      </p>
     </section>
   );
 }

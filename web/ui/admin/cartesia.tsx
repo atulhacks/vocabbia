@@ -3,6 +3,7 @@ import { useState } from "react";
 import { type Everyday, type Overview, useLook } from "@/lib/admin";
 import { say } from "@/lib/api";
 import { number } from "@/lib/languages";
+import { Metric } from "../metric";
 import { Trouble } from "../parts";
 import { View } from "../studio";
 import { Grid, Waiting } from "./parts";
@@ -61,26 +62,18 @@ export function Cartesia() {
           )}
           {theirs.data?.on && (
             <>
-              <div className="counts three">
-                <div>
-                  <span>Left at Cartesia</span>
-                  <b>{number(theirs.data.left)}</b>
-                  <small>For all customers together</small>
-                </div>
-                <div>
-                  <span>Cartesia counted</span>
-                  <b>{number(sum("theirs"))}</b>
-                  <small>In {days} days</small>
-                </div>
-                <div>
-                  <span>We counted</span>
-                  <b>{number(sum("ours"))}</b>
-                  <small>
-                    {sum("theirs") === sum("ours")
-                      ? "Exactly the same"
-                      : `${number(Math.abs(sum("theirs") - sum("ours")))} ${sum("theirs") > sum("ours") ? "fewer" : "more"}`}
-                  </small>
-                </div>
+              <div className="metrics three">
+                <Metric icon="coins" name="Left at Cartesia" value={number(theirs.data.left)}>
+                  For all customers together
+                </Metric>
+                <Metric icon="speak" name="Cartesia counted" value={number(sum("theirs"))}>
+                  In {days} days
+                </Metric>
+                <Metric icon="chart" name="We counted" value={number(sum("ours"))}>
+                  {sum("theirs") === sum("ours")
+                    ? "Exactly the same"
+                    : `${number(Math.abs(sum("theirs") - sum("ours")))} ${sum("theirs") > sum("ours") ? "fewer" : "more"}`}
+                </Metric>
               </div>
               {rows.length > 0 && (
                 <Grid

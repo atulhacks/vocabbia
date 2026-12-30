@@ -46,7 +46,7 @@ export function FindButton({ open }: { open: () => void }) {
     if (!/Mac|iPhone|iPad/.test(navigator.userAgent)) setKey("Ctrl K");
   }, []);
   return (
-    <button type="button" className="find-open" onClick={open}>
+    <button type="button" className="find-open" aria-label="Search" onClick={open}>
       <Icon name="search" />
       <span>Search</span>
       <kbd>{key}</kbd>

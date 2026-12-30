@@ -179,7 +179,7 @@
     margin: 0;
   }
   .call .path {
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-family: var(--font-code), ui-monospace, Menlo, monospace;
     font-size: 14px;
     overflow-wrap: anywhere;
   }
@@ -187,7 +187,7 @@
     color: var(--color-link);
   }
   .fields dt {
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-family: var(--font-code), ui-monospace, Menlo, monospace;
     font-size: 14px;
     font-weight: 600;
     padding-top: 10px;

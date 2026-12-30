@@ -11,7 +11,7 @@ export function Activity() {
   return (
     <View title="Activity">
       <div className="work">
-        <div className="col wide">
+        <div className="col">
           <p className="lead">
             Everything the team changes is written here. Nobody can edit or delete it.
           </p>

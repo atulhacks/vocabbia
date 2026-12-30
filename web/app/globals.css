@@ -18,7 +18,7 @@ body {
   line-height: 1.55;
 }
 body:has(.app) {
-  background: light-dark(#ffffff, #151017); /* The studio's own page colour, below short pages. */
+  background: light-dark(#ffffff, #0a0a0a); /* The studio's own page colour, below short pages. */
 }
 @layer base {
   :focus-visible {

@@ -136,6 +136,27 @@ const SHAPES = {
       d="M3.5 9V7A1.5 1.5 0 0 1 5 5.5h14A1.5 1.5 0 0 1 20.5 7v2a3 3 0 0 0 0 6v2a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17v-2a3 3 0 0 0 0-6zM14.5 9.5v5"
     />
   ),
+  side: (
+    <g {...line} strokeWidth="2.2">
+      <rect x="3.5" y="4" width="17" height="16" rx="3" />
+      <path d="M9.5 4v16" />
+    </g>
+  ),
+  shade: (
+    <g>
+      <circle {...line} strokeWidth="2.2" cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" />
+    </g>
+  ),
+  rise: <path {...line} strokeWidth="2.4" d="m3.5 17 6-6 4 4 7-8M15 7h5.5v5.5" />,
+  fall: <path {...line} strokeWidth="2.4" d="m3.5 7 6 6 4-4 7 8M15 17h5.5v-5.5" />,
+  plus: <path {...line} strokeWidth="2.4" d="M12 5v14M5 12h14" />,
+  coins: (
+    <g {...line} strokeWidth="2.2">
+      <ellipse cx="12" cy="6" rx="7.5" ry="3" />
+      <path d="M4.5 6v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" />
+    </g>
+  ),
   back: <path {...line} strokeWidth="2.4" d="m14.5 6-6 6 6 6" />,
   chart: <path {...line} strokeWidth="2.4" d="M5 20v-6M12 20V4M19 20v-9" />,
   gear: (
@@ -154,6 +175,7 @@ const SHAPES = {
   ),
   up: <path {...line} strokeWidth="2.4" d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5M5 20h14" />,
   open: <path {...line} strokeWidth="2.4" d="m8 10 4 4 4-4" />,
+  updown: <path {...line} strokeWidth="2.4" d="m8 9.5 4-4 4 4M8 14.5l4 4 4-4" />,
   next: <path {...line} strokeWidth="2.4" d="m9.5 6 6 6-6 6" />,
   copy: (
     <g {...line} strokeWidth="2.2">

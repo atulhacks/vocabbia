@@ -76,12 +76,14 @@ export async function staff() {
 export const account = async () => shown(await member());
 
 async function shown(who: Person) {
+  const jar = await cookies();
   return {
     workspace: who.workspace_id,
     name: who.name,
     detail: who.email ?? "Telegram",
     photo: who.image,
-    theme: (await cookies()).get("theme")?.value ?? "system",
+    theme: jar.get("theme")?.value ?? "system",
+    narrow: jar.get("menu")?.value === "narrow",
     staff: who.staff,
   };
 }

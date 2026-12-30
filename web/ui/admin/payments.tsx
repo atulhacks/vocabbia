@@ -15,7 +15,7 @@ export function Payments() {
   return (
     <View title="Payments">
       <div className="work">
-        <div className="col wide">
+        <div className="col">
           <div className="sift">
             <SearchBox
               value={now.search}

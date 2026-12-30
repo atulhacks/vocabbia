@@ -91,17 +91,20 @@ Both fonts cover Devanagari and Latin, so Hindi looks as considered as English. 
 
 - Fully round means you can press it. Large soft corners (28 to 36) hold a scene. Fields sit in between (16).
 - Content is 1240 wide at most, with 16 at the edges on phones.
-- Touch targets are at least 44 high. The daily bars in the usage chart are the exception: 24 wide on phones, full height.
+- Touch targets are at least 44 high.
 - Layout changes at 1080 and 899. Below 899 the side menu becomes a bottom bar.
 
 ## The studio
 
 The front page, sign-in and unlock are big and playful. The studio is a tool people work in for hours, so it is calm and dense (`web/ui/app.css`):
 
-- A grouped menu on the left: Create, Voices, Manage. Credits and the account sit at its foot. Phones get five tabs, and the rest under More.
-- Every screen is a `View`: its name and main action in a bar on top, the work below. Settings and details open in a panel on the right.
-- Text is Hanken Grotesk at 15px, with Anek for Devanagari. Surfaces are nearly neutral. Tangerine is only for the one main action.
-- Lists are rows with search, filters and tabs. Pressing a voice's picture plays it, and pressing its name opens its details.
+- The look follows [Studio Admin](https://github.com/arhamkhnz/next-shadcn-admin-dashboard) by Mohammed Arham Khan (MIT): black, white and greys, thin lines, light text. None of its code is copied.
+- A bar on top (`web/ui/shell.tsx`) folds the menu to its icons, opens the search and switches light and dark. The width and the colours are remembered.
+- A grouped menu on the left, with "New script" first: Create, Voices, Manage. Credits and the account sit at its foot. Phones get five tabs, and the rest under More.
+- Every screen is a `View`: its name and main action on top, the work below. A page scrolls whole; the editor and anything with a side panel scroll in parts. Settings and details open in a panel on the right.
+- Text is Geist at 14px, with Anek for Devanagari and Geist Mono for code. Corners are 8 on what you press and 12 on cards. The one main action is black, or white in the dark. Orange is only for charts and credits.
+- Numbers sit in cards (`web/ui/metric.tsx`) and time runs in one wide chart (`web/ui/area.tsx`), which a mouse, a finger and the arrow keys can all read.
+- Lists are rows inside one card, with search, filters and tabs. Pressing a voice's picture plays it, and pressing its name opens its details.
 - Bia is the picture of every voice, listens while someone records, and says hello in a new voice. She never takes the place of work.
 - ⌘K or Ctrl K, or Search in the menu, finds any screen, voice or earlier piece of work. Choosing work puts it back into the editor. It is one part (`web/ui/finder.tsx`), shared with the admin panel.
 - Filters and search live in the address (`web/ui/filters.tsx`), so a view survives a reload and can be shared. History is grouped by day.
@@ -130,10 +133,10 @@ The preview doesn't show sign in, plan checkout, pronunciation or admin. They us
 
 The studio's frame and colours, with denser tables (`web/ui/admin/`). Its patterns come from the panels people already know:
 
-- **What needs someone comes first.** The overview opens with problems, or one line that says there are none. One large number follows, then small ones.
-- **Room to sell is drawn as Bia:** eleven rings, filled from the bottom as credits are promised.
+- **What needs someone comes first.** The overview opens with problems, or one line that says there are none. Four numbers follow, then the chart of credits used.
+- **Room to sell is a row of marks**, filled as credits are promised, and orange when it is nearly full.
 - **Filters sit above the table and live in the address**, so a view can be shared and reloaded. On phones each row becomes a card.
-- **One customer:** money and work on the left, facts and history on the right. The likely action is the one tangerine button, and the rest are under More with the dangerous ones last.
+- **One customer:** money and work on the left, facts and history on the right. The likely action is the one filled button, and the rest are under More with the dangerous ones last.
 - **Dangerous things ask first**, say what will happen in plain words, name the amount on the button and want a reason.
 - **⌘K or Ctrl K** finds any screen or customer, with the same window as the studio.
 
