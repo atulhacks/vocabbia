@@ -46,6 +46,11 @@ type Core struct {
 		left  int64
 		known bool
 	}
+	shelf struct { // whether files could be saved when we last looked
+		sync.Mutex
+		asked  time.Time
+		broken bool
+	}
 }
 
 // Options change how Core behaves.

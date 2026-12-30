@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"strings"
 	"time"
@@ -156,7 +157,19 @@ func (c *Core) openAudio(ctx context.Context, caller *Caller, asset uuid.UUID) (
 		return nil, nil, err
 	}
 	body, err := c.store.Open(ctx, row.StorageKey)
-	return body, &row, err
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, fail(NotFound, "This audio is not there any more. Please make it again.")
+	}
+	if err != nil {
+		return nil, nil, c.shut(err)
+	}
+	return body, &row, nil
+}
+
+// shut says that our file storage does not answer, in words a customer can use.
+func (c *Core) shut(reason error) error {
+	c.log.Error("the file storage refused", "problem", reason.Error())
+	return &Error{Code: ProviderUnavailable, Message: "Saved audio can’t be reached right now. Nothing is lost, and we are on it. Please try again later.", RetryAfter: time.Minute}
 }
 
 // MakeLongSpeech does the work of one long script. last means a failure now is final.
@@ -179,7 +192,7 @@ func (c *Core) MakeLongSpeech(ctx context.Context, id uuid.UUID, last bool) erro
 	// Some problems will not go away by themselves, so there is no point in trying again.
 	hopeless := errors.Is(err, cartesia.ErrRejected) || errors.Is(err, cartesia.ErrNotFound)
 	var known *Error
-	hopeless = hopeless || errors.As(err, &known) && known.Code != QueueFull && known.Code != TooManyAtOnce
+	hopeless = hopeless || errors.As(err, &known) && known.Code != QueueFull && known.Code != TooManyAtOnce && known.Code != ProviderUnavailable
 	if last || hopeless {
 		_ = c.giveBack(ctx, id, err)
 		return river.JobCancel(err)
@@ -191,6 +204,12 @@ func (c *Core) makeLongSpeech(ctx context.Context, job *dbgen.Job) error {
 	var s Speech
 	if err := json.Unmarshal(job.Input, &s); err != nil {
 		return err
+	}
+	if c.store == nil {
+		return fail(NotAvailableYet, "Long scripts are not available yet.")
+	}
+	if err := c.store.Check(ctx); err != nil { // Or we pay for speech that has nowhere to go.
+		return c.shut(err)
 	}
 	voice, err := c.queries.GetVoice(ctx, dbgen.GetVoiceParams{ID: s.Voice, WorkspaceID: &job.WorkspaceID})
 	if missing(err) || err == nil && voice.ProviderVoiceID == nil {
@@ -248,7 +267,7 @@ func (c *Core) makeLongSpeech(ctx context.Context, job *dbgen.Job) error {
 	}
 	key := fmt.Sprintf("speech/%s/%s.%s", job.WorkspaceID, job.ID, s.Format)
 	if err := c.store.Put(ctx, key, ContentType(s.Format), file, size); err != nil {
-		return err
+		return c.shut(err)
 	}
 	until := time.Now().Add(keepAudio)
 	ctx, cancel := finishing(ctx)

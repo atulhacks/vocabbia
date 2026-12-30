@@ -176,7 +176,7 @@ At `/admin` on the website, for people on the team. It is the only place that lo
 
 ## Alerts and messages
 
-- **The API looks for trouble every minute** (`internal/core/alerts.go`): a stopped worker, failing requests, late scripts, unhandled payment notices, few Cartesia credits, and plans that are nearly sold out. It is the API and not the worker, so a stopped worker is noticed too.
+- **The API looks for trouble every minute** (`internal/core/alerts.go`): a stopped worker, failing requests, late scripts, unhandled payment notices, file storage that refuses our key, few Cartesia credits, and plans that are nearly sold out. The storage is tried by saving a tiny file, `check.txt`, every five minutes. It is the API and not the worker, so a stopped worker is noticed too.
 - Every admin who has used the bot hears about it in Telegram once it has lasted two minutes, again after 12 hours, and when it is over. The `alerts` table and a lock keep several copies of the API from saying it twice.
 - **Messages from the contact and report pages** go to `messages`, reach the admins the same way, and are settled in the panel's Inbox. One address can send five an hour.
 - **Deleting an account** (`Core.Erase`) stops the plan, deletes the voices at Cartesia, wipes scripts, recordings, names and sign-ins, and keeps payments without a name.

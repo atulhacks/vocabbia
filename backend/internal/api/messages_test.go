@@ -2,10 +2,15 @@ package api
 
 import (
 	"context"
+	"errors"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/atulhacks/vocabbia/backend/internal/audio/audiotest"
 )
 
 func (w *world) write(topic, link, address, session string) reply {
@@ -112,6 +117,50 @@ func TestTheTeamHearsAboutTrouble(t *testing.T) {
 	if said := w.watch(true); !strings.Contains(said, "requests failed") {
 		t.Errorf("said: %q", said)
 	}
+}
+
+func TestTheFileStorageStops(t *testing.T) {
+	w := newWorld(t)
+	w.teller()
+	_, key := w.customer("creator")
+	voice := w.voice(key, "asha")
+	w.ok(w.send("POST", "/v1/speech", key, map[string]any{"voice_id": voice, "text": "keep me"}))
+	var jobs list[Job]
+	w.get(w.send("GET", "/v1/jobs", key, nil), 200, &jobs)
+	audio := "/v1/jobs/" + jobs.Items[0].ID + "/audio"
+
+	// A file in place of the folder, so nothing can be read or written.
+	aside := w.files + "-aside"
+	if err := errors.Join(os.Rename(w.files, aside), os.WriteFile(w.files, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	r := w.send("GET", audio, key, nil)
+	w.want(r, 503, "provider_unavailable")
+	if !strings.Contains(string(r.body), "Nothing is lost") {
+		t.Errorf("said: %s", r.body)
+	}
+	w.want(w.send("POST", "/v1/voices/clone", key, newForm(t, map[string]string{
+		"name": "Mine", "language": "en", "speaker": "self", "speaker_name": "Me", "consent": "true",
+	}, map[string][]byte{"audio": audiotest.WAV(12 * time.Second)})), 503, "provider_unavailable")
+	w.watch(true)
+	w.sql("UPDATE alerts SET since = since - interval '3 minutes'")
+	if said := w.watch(true); !strings.Contains(said, "storage key was refused") {
+		t.Errorf("said: %q", said)
+	}
+
+	if err := errors.Join(os.Remove(w.files), os.Rename(aside, w.files)); err != nil {
+		t.Fatal(err)
+	}
+	if said := w.watch(true); !strings.HasPrefix(said, "✅ Over") {
+		t.Errorf("said: %q", said)
+	}
+	if r := w.send("GET", audio, key, nil); r.status != 200 {
+		t.Errorf("%d %s", r.status, r.body)
+	}
+	if err := os.RemoveAll(w.files + "/speech"); err != nil {
+		t.Fatal(err)
+	}
+	w.want(w.send("GET", audio, key, nil), 404, "not_found")
 }
 
 func TestErasingAnAccount(t *testing.T) {

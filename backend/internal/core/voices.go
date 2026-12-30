@@ -257,7 +257,7 @@ func (c *Core) Clone(ctx context.Context, caller *Caller, n NewVoice) (*dbgen.Vo
 func (c *Core) keep(ctx context.Context, workspace, voice uuid.UUID, kind string, data []byte, info audio.Info) (*uuid.UUID, error) {
 	key := fmt.Sprintf("%s/%s/%s.%s", kind, workspace, voice, info.Extension)
 	if err := c.store.Put(ctx, key, info.ContentType, bytes.NewReader(data), int64(len(data))); err != nil {
-		return nil, err
+		return nil, c.shut(err)
 	}
 	length := int32(info.Duration.Milliseconds()) //nolint:gosec // Uploads are at most 16 MB.
 	asset := dbgen.CreateAssetParams{WorkspaceID: workspace, Kind: kind, StorageKey: key, ContentType: info.ContentType, Bytes: int64(len(data)), DurationMs: &length}

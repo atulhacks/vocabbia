@@ -36,13 +36,15 @@ type world struct {
 	provider *cartesiatest.Server
 	till     *razorpaytest.Server
 	told     *told
+	files    string // where audio is kept
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	pool := dbtest.Migrated(t)
 	provider, client := cartesiatest.New(t)
-	store, err := storage.New(storage.Settings{Folder: t.TempDir()})
+	files := t.TempDir()
+	store, err := storage.New(storage.Settings{Folder: files})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,7 +65,7 @@ func newWorld(t *testing.T) *world {
 	}
 	server := httptest.NewServer(New(log, healthy(), rules, Secrets{Internal: "internal", Admin: "admin", Anyone: true}))
 	t.Cleanup(server.Close)
-	return &world{t, server.URL, pool, rules, provider, till, heard}
+	return &world{t, server.URL, pool, rules, provider, till, heard, files}
 }
 
 func (w *world) work() {

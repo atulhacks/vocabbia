@@ -20,6 +20,7 @@ const (
 	reminder = 12 * time.Hour   // for a problem that nobody has fixed
 	lowAt    = 150_000          // Cartesia credits, about one Creator customer's month
 	askEvery = 15 * time.Minute // how often Cartesia is asked what is left
+	tryEvery = 5 * time.Minute  // how often a file is saved to see if that still works
 )
 
 type alert struct{ name, title string }
@@ -91,10 +92,31 @@ func (c *Core) trouble(ctx context.Context, worker func(context.Context) (bool, 
 	}
 	add(sold*10 >= c.forSale*9, "full", "Nine tenths of the credits for sale are promised. Selling pauses when they run out.")
 
+	add(c.shelfBroken(ctx), "storage", "Audio can’t be saved or played, and cloning and long scripts fail. The storage key was refused or Cloudflare R2 is down. Check S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY on Render.")
+
 	if left, known := c.leftAtProvider(ctx); known {
 		add(left < lowAt, "credits", "Fewer than %d credits are left at Cartesia. When they run out, nobody can make speech.", lowAt)
 	}
 	return found, nil
+}
+
+// shelfBroken tries the file storage now and then, and every time while it is broken.
+func (c *Core) shelfBroken(ctx context.Context) bool {
+	if c.store == nil {
+		return false
+	}
+	c.shelf.Lock()
+	defer c.shelf.Unlock()
+	if c.shelf.broken || time.Since(c.shelf.asked) >= tryEvery {
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		err := c.store.Check(ctx)
+		c.shelf.asked, c.shelf.broken = time.Now(), err != nil
+		if err != nil {
+			c.log.Error("the file storage refused", "problem", err.Error())
+		}
+	}
+	return c.shelf.broken
 }
 
 // leftAtProvider remembers the answer for a while. When Cartesia does not answer, the last one counts.
